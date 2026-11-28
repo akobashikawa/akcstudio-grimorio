@@ -1,5 +1,5 @@
 import { getCollection, type CollectionEntry } from "astro:content";
-import { categoryNames } from "../data/post-options";
+import { categoryNames, type Category } from "../data/post-options";
 import { languages, type Language } from "../i18n";
 
 export type PostSummary = {
@@ -7,7 +7,7 @@ export type PostSummary = {
   title: string;
   description: string;
   date: string;
-  category: string;
+  category: Category;
   tags: string[];
   featured: boolean;
   minutes: number;
