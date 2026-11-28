@@ -7,6 +7,7 @@ import {
 } from "../../i18n";
 import { ref, computed, onMounted, onUnmounted } from "vue";
 import type { PostSummary } from "../../lib/posts";
+import { resolveCover } from "../../lib/covers";
 import {
   categoryNames as configuredCategories,
   categoryLabel,
@@ -47,6 +48,11 @@ const totalPages = computed(() =>
 );
 const displayed = computed(() =>
   filtered.value.slice((page.value - 1) * pageSize, page.value * pageSize),
+);
+// The post list carries its resolved cover (image or category placeholder)
+// so the template only branches on `kind`.
+const cards = computed(() =>
+  displayed.value.map((post) => ({ ...post, cover: resolveCover(post) })),
 );
 function syncUrl() {
   const url = new URL(window.location.href);
@@ -160,49 +166,54 @@ onUnmounted(() => window.removeEventListener("popstate", readUrl));
     </div>
     <div class="post-list" aria-live="polite">
       <article
-        v-for="post in displayed"
-        :key="post.id"
+        v-for="card in cards"
+        :key="card.id"
         class="post-card card"
-        :data-category="post.category"
+        :data-category="card.category"
       >
         <a
-          v-if="post.cover"
-          :href="`${postsPath}${post.id}/`"
+          v-if="card.cover.kind === 'image'"
+          :href="`${postsPath}${card.id}/`"
           class="cover-link"
           aria-hidden="true"
           tabindex="-1"
           ><img
             class="cover-img"
-            :src="post.cover"
-            :alt="post.title"
+            :src="card.cover.src"
+            :alt="card.title"
             width="1200"
             height="480"
             loading="lazy"
         /></a>
-        <div v-else class="cover-link cover-placeholder" aria-hidden="true">
-          <span class="icon-[lucide--book-open]"></span>
+        <div
+          v-else
+          class="cover-link cover-placeholder"
+          :data-category="card.cover.category"
+          aria-hidden="true"
+        >
+          <span :class="card.cover.iconClass"></span>
         </div>
         <div class="post-info">
           <div class="post-kicker">
-            <span v-if="post.featured" class="pin"
+            <span v-if="card.featured" class="pin"
               ><span class="icon-[lucide--pin]"></span
               >{{ t("post.featured") }}</span
             ><a
-              :href="`${postsPath}?category=${encodeURIComponent(post.category)}`"
-              >{{ label(post.category) }}</a
+              :href="`${postsPath}?category=${encodeURIComponent(card.category)}`"
+              >{{ label(card.category) }}</a
             ><span class="meta-divider">/</span
-            ><time :datetime="post.date">{{
-              formatDate(lang, post.date)
+            ><time :datetime="card.date">{{
+              formatDate(lang, card.date)
             }}</time>
           </div>
           <h3>
-            <a :href="`${postsPath}${post.id}/`">{{ post.title }}</a>
+            <a :href="`${postsPath}${card.id}/`">{{ card.title }}</a>
           </h3>
-          <p class="post-description">{{ post.description }}</p>
+          <p class="post-description">{{ card.description }}</p>
           <div class="post-bottom">
             <div class="post-tags">
               <a
-                v-for="item in post.tags.slice(0, 2)"
+                v-for="item in card.tags.slice(0, 2)"
                 :key="item"
                 :href="`${postsPath}?tag=${encodeURIComponent(item)}`"
                 ># {{ item }}</a
@@ -210,9 +221,9 @@ onUnmounted(() => window.removeEventListener("popstate", readUrl));
             </div>
             <a
               class="read-post"
-              :href="`${postsPath}${post.id}/`"
-              :aria-label="`${t('post.minutes', { count: post.minutes })} · ${t('post.readFull', { title: post.title })}`"
-              >{{ t("post.minutes", { count: post.minutes })
+              :href="`${postsPath}${card.id}/`"
+              :aria-label="`${t('post.minutes', { count: card.minutes })} · ${t('post.readFull', { title: card.title })}`"
+              >{{ t("post.minutes", { count: card.minutes })
               }}<span class="icon-[lucide--arrow-up-right]"></span
             ></a>
           </div>
@@ -325,6 +336,16 @@ onUnmounted(() => window.removeEventListener("popstate", readUrl));
   overflow: hidden;
   min-height: 180px;
   transition: border-color 0.2s;
+  --cover-accent: var(--accent);
+}
+.post-card[data-category="guides"] {
+  --cover-accent: var(--cat-guides);
+}
+.post-card[data-category="notes"] {
+  --cover-accent: var(--cat-notes);
+}
+.post-card[data-category="stories"] {
+  --cover-accent: var(--cat-stories);
 }
 .post-card:hover {
   border-color: var(--line-strong);
@@ -345,15 +366,15 @@ onUnmounted(() => window.removeEventListener("popstate", readUrl));
 .cover-placeholder {
   display: grid;
   place-items: center;
-  color: var(--accent);
+  color: var(--cover-accent);
   font-size: 44px;
   background:
     repeating-linear-gradient(
       -45deg,
       transparent 0 14px,
-      color-mix(in srgb, var(--accent) 8%, transparent) 14px 28px
+      color-mix(in srgb, var(--cover-accent) 8%, transparent) 14px 28px
     ),
-    var(--accent-soft);
+    color-mix(in srgb, var(--cover-accent) 12%, var(--card));
   border: 1px solid var(--line);
 }
 .post-info {
@@ -533,8 +554,11 @@ onUnmounted(() => window.removeEventListener("popstate", readUrl));
     aspect-ratio: 1200 / 480;
     height: auto;
   }
+  /* The category band replaces the square placeholder: the color stays the
+     only category signal in the single-column layout. */
   .cover-placeholder {
-    display: none;
+    height: 72px;
+    font-size: 30px;
   }
   .post-info {
     padding: 14px;

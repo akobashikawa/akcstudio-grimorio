@@ -13,3 +13,16 @@ export function normalizeCategory(value: string): string {
     ) ?? value
   );
 }
+// Generic list-cover placeholder per category. Icon classes must stay as
+// complete literals: @iconify/tailwind4 resolves classes it can see in the
+// source, so building them at runtime would emit no CSS.
+export const coverPresets = {
+  guides: { iconClass: "icon-[lucide--compass]" },
+  notes: { iconClass: "icon-[lucide--notebook-pen]" },
+  stories: { iconClass: "icon-[lucide--feather]" },
+} satisfies Record<Category, { iconClass: string }>;
+// Unknown categories (possible outside the content schema) fall back to guides.
+export const coverPreset = (category: string) =>
+  category in coverPresets
+    ? coverPresets[category as Category]
+    : coverPresets.guides;

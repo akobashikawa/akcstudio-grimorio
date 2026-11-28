@@ -339,6 +339,8 @@ IBM Plex Sans and IBM Plex Mono are used under the SIL Open Font License; the li
 
 The example post images are photos from [Unsplash](https://unsplash.com) (via Lorem Picsum), free to use under the Unsplash License. Replace them with your own in `public/covers/`.
 
+Posts without an image get a generic list cover per category: a tinted placeholder (compass for guides, notebook-pen for notes, feather for stories) driven by the `--cat-*` tokens in `src/styles/global.css` and the icon registry in `src/data/post-options.ts`.
+
 ## License
 
 [MIT](./LICENSE).

@@ -19,6 +19,47 @@ const cmsPost = posts.find(
 // and projects. Post pages are added on top of these.
 const SITEMAP_PAGES_PER_LANGUAGE = 4;
 
+// srgb triplet from "#hex", "rgb(...)" or "color(srgb ...)" computed values.
+function srgbChannels(value: string): number[] {
+  if (value.startsWith("#")) {
+    // The build may shrink hex colors to three digits; expand them first.
+    const hex = value.slice(1);
+    const digits = hex.length === 3 ? [...hex].map((c) => c + c).join("") : hex;
+    return [0, 2, 4].map((i) => parseInt(digits.slice(i, i + 2), 16));
+  }
+  const scale = value.startsWith("color(srgb") ? 255 : 1;
+  return (value.match(/[\d.]+/g) ?? [])
+    .slice(0, 3)
+    .map((n) => Number(n) * scale);
+}
+
+// WCAG 2.x contrast; 3:1 is the threshold for graphical objects like the
+// placeholder icon.
+function contrastRatio(foreground: number[], background: number[]) {
+  const luminance = (channels: number[]) => {
+    const [r, g, b] = channels.map((channel) => {
+      const srgb = channel / 255;
+      return srgb <= 0.03928 ? srgb / 12.92 : ((srgb + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const [higher, lower] = [luminance(foreground), luminance(background)].sort(
+    (a, b) => b - a,
+  );
+  return (higher + 0.05) / (lower + 0.05);
+}
+
+const CATEGORY_TOKENS = [
+  "--cat-guides",
+  "--cat-notes",
+  "--cat-stories",
+] as const;
+// Kept in sync with src/styles/global.css; the test fails when they drift.
+const EXPECTED_TOKENS = {
+  light: ["#4a6a8a", "#4a7a5f", "#8a5442"],
+  dark: ["#8daac7", "#9cc7ab", "#d4a08c"],
+};
+
 test("Home categories and URL state after reload", async ({ page }) => {
   const categoryCounts = countBy(posts, (post) => post.category);
   await page.goto("/");
@@ -46,6 +87,92 @@ test("Home categories and URL state after reload", async ({ page }) => {
   await expect(page.locator('.post-card[data-category="stories"]')).toHaveCount(
     stories,
   );
+});
+
+test("Generic list covers carry the category tone and icon", async ({
+  page,
+}) => {
+  await page.goto("/posts/?category=guides");
+  await expect(page.locator(".post-feed")).toHaveAttribute(
+    "data-ready",
+    "true",
+  );
+  // Every card fills its cover slot exactly once, image or placeholder.
+  const cards = await page.locator(".post-card").all();
+  expect(cards.length).toBeGreaterThan(0);
+  for (const card of cards) {
+    expect(await card.locator(".cover-img, .cover-placeholder").count()).toBe(
+      1,
+    );
+  }
+  const placeholders = page.locator(".cover-placeholder");
+  // Content today only leaves guides posts without an image; notes and
+  // stories are covered through their tokens below.
+  await expect(placeholders.first()).toBeVisible();
+  await expect(placeholders.first()).toHaveAttribute("aria-hidden", "true");
+
+  for (const theme of ["light", "dark"] as const) {
+    // The toggle flow itself is covered by theme.spec; the class switch
+    // isolates what this test targets: the CSS tokens.
+    await page.evaluate((dark) => {
+      document.documentElement.classList.toggle("dark", dark);
+    }, theme === "dark");
+    const state = await page.evaluate((names) => {
+      const style = getComputedStyle(document.documentElement);
+      return {
+        dark: document.documentElement.classList.contains("dark"),
+        tokens: names.map((name) => style.getPropertyValue(name).trim()),
+        card: style.getPropertyValue("--card").trim(),
+      };
+    }, CATEGORY_TOKENS);
+    expect(state.dark).toBe(theme === "dark");
+    expect(state.tokens).toEqual(EXPECTED_TOKENS[theme]);
+    expect(new Set(state.tokens).size).toBe(3);
+    // Each tint reads over its own 12% mix with the card color.
+    for (const token of state.tokens) {
+      const background = srgbChannels(token).map(
+        (channel, i) => channel * 0.12 + srgbChannels(state.card)[i] * 0.88,
+      );
+      expect(
+        contrastRatio(srgbChannels(token), background),
+      ).toBeGreaterThanOrEqual(3);
+    }
+    // The rendered placeholder shows the guides tint and the compass icon.
+    for (const placeholder of await placeholders.all()) {
+      await expect(placeholder).toHaveAttribute("data-category", "guides");
+      await expect(placeholder.locator("> span")).toHaveClass(
+        /icon-\[lucide--compass\]/,
+      );
+      const colors = await placeholder.evaluate((element) => {
+        const style = getComputedStyle(element);
+        return { color: style.color, background: style.backgroundColor };
+      });
+      expect(
+        contrastRatio(
+          srgbChannels(colors.color),
+          srgbChannels(colors.background),
+        ),
+      ).toBeGreaterThanOrEqual(3);
+      const guides = EXPECTED_TOKENS[theme][0];
+      expect(srgbChannels(colors.color)).toEqual(srgbChannels(guides));
+    }
+  }
+
+  // Below 760px the placeholder shows as a 72px band.
+  await page.setViewportSize({ width: 375, height: 800 });
+  const band = await placeholders.first().evaluate((element) => {
+    const style = getComputedStyle(element);
+    return {
+      height: parseFloat(style.height),
+      display: style.display,
+      overflowX:
+        document.documentElement.scrollWidth -
+        document.documentElement.clientWidth,
+    };
+  });
+  expect(band.height).toBe(72);
+  expect(band.display).toBe("grid");
+  expect(band.overflowX).toBeLessThanOrEqual(0);
 });
 
 test("Tags, month archives, and an unknown category", async ({ page }) => {

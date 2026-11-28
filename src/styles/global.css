@@ -20,6 +20,10 @@
   --shadow: none;
   --shadow-lg: 0 6px 20px #23272e14;
   --radius: 8px;
+  /* Category cover tints; each stays readable (>=3:1) over its own 12% mix. */
+  --cat-guides: #4a6a8a;
+  --cat-notes: #4a7a5f;
+  --cat-stories: #8a5442;
   color-scheme: light;
 }
 :root.dark {
@@ -36,6 +40,10 @@
   --line-strong: #3b4048;
   --shadow: none;
   --shadow-lg: 0 6px 20px #00000059;
+  /* Category cover tints; each stays readable (>=3:1) over its own 12% mix. */
+  --cat-guides: #8daac7;
+  --cat-notes: #9cc7ab;
+  --cat-stories: #d4a08c;
   color-scheme: dark;
 }
 * {
