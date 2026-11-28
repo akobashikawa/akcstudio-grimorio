@@ -554,8 +554,11 @@ onUnmounted(() => window.removeEventListener("popstate", readUrl));
     aspect-ratio: 1200 / 480;
     height: auto;
   }
+  /* The category band replaces the square placeholder: the color stays the
+     only category signal in the single-column layout. */
   .cover-placeholder {
-    display: none;
+    height: 72px;
+    font-size: 30px;
   }
   .post-info {
     padding: 14px;
