@@ -1,0 +1,13 @@
+---
+title: "Prueba de Guía"
+description: "Probando una guía"
+date: "2026-11-28"
+lang: "es"
+category: "guides"
+tags:
+  - "test"
+featured: false
+draft: false
+---
+
+Esta es una prueba de una guía
