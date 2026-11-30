@@ -45,6 +45,18 @@ const missingPostIndexJson = JSON.stringify(missingPostIndex).replace(
           {t("error.createPost")}
         </a>
       </div>
+      <div id="old-archive-cta" class="missing-post-cta" hidden>
+        <p id="old-archive-text">{t("error.oldArchiveDescription")}</p>
+        <a
+          id="old-archive-link"
+          class="btn secondary"
+          href="https://old.akcstudio.com/"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          {t("error.oldArchiveAction")}
+        </a>
+      </div>
     </div>
   </div>
   <script
@@ -100,6 +112,36 @@ const missingPostIndexJson = JSON.stringify(missingPostIndex).replace(
       }
     } catch {
       // Keep the normal 404 when the index cannot be read.
+    }
+  }
+
+  const archiveBlock = document.getElementById("old-archive-cta");
+  const archiveText = document.getElementById("old-archive-text");
+  const archiveLink = document.getElementById("old-archive-link");
+
+  if (archiveBlock && archiveText && archiveLink && (!block || block.hidden)) {
+    const { pathname, search, hash } = window.location;
+    const is404Route = /^\/(?:es\/)?404\/?$/.test(pathname);
+
+    if (pathname && pathname !== "/" && !is404Route) {
+      const oldUrl = `https://old.akcstudio.com${pathname}${search}${hash}`;
+      archiveLink.setAttribute("href", oldUrl);
+
+      try {
+        const translations = JSON.parse(
+          archiveBlock.dataset.i18n || "{}",
+        ) as Record<string, { description?: string; action?: string }>;
+        const detectedLang =
+          pathname === "/es" || pathname.startsWith("/es/") ? "es" : "en";
+        const copy = translations[detectedLang];
+
+        if (copy?.description) archiveText.textContent = copy.description;
+        if (copy?.action) archiveLink.textContent = copy.action;
+      } catch {
+        // Mantiene el texto renderizado por defecto si falla el parseo
+      }
+
+      archiveBlock.hidden = false;
     }
   }
 </script>
