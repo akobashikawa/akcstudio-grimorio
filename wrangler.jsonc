@@ -15,11 +15,12 @@
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
-    // "not_found_handling": "404-page",
-    "not_found_handling": "none",
+    "not_found_handling": "404-page",
+    // "not_found_handling": "none",
     // Browsers navigate (Sec-Fetch-Mode: navigate) to /api/auth/*; without
     // this, those requests bypass the Worker and hit the 404 asset instead.
-    "run_worker_first": ["/api/*"],
+    // "run_worker_first": ["/api/*"],
+    "run_worker_first": ["/*", "!/_astro/*"]
   },
   "observability": {
     "enabled": true,
