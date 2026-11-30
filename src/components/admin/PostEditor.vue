@@ -44,6 +44,7 @@ const form = reactive({
 });
 
 const sha = ref("");
+const unknownFrontmatter = ref<Record<string, unknown>>({});
 const loading = ref(true);
 const saving = ref(false);
 const loadError = ref("");
@@ -69,7 +70,12 @@ function errorMessage(reason: unknown): string {
   return reason instanceof Error ? reason.message : "Something went wrong.";
 }
 
-function fill(frontmatter: PostFrontmatter, body: string, fileSha: string) {
+function fill(
+  frontmatter: PostFrontmatter,
+  body: string,
+  fileSha: string,
+  extras: Record<string, unknown> = {},
+) {
   form.title = frontmatter.title;
   form.description = frontmatter.description;
   form.date = frontmatter.date;
@@ -80,6 +86,7 @@ function fill(frontmatter: PostFrontmatter, body: string, fileSha: string) {
   form.draft = frontmatter.draft;
   form.body = body;
   sha.value = fileSha;
+  unknownFrontmatter.value = extras;
 }
 
 async function load() {
@@ -96,7 +103,7 @@ async function load() {
       props.post.lang,
       props.post.slug,
     );
-    fill(file.frontmatter, file.body, file.sha);
+    fill(file.frontmatter, file.body, file.sha, file.unknownFrontmatter);
   } catch (reason) {
     if (reason instanceof GithubApiError && reason.status === 401) {
       emit("unauthorized");
@@ -161,6 +168,7 @@ async function save() {
       sha: sha.value,
       frontmatter: validation.value,
       body: form.body,
+      unknownFrontmatter: unknownFrontmatter.value,
     });
     sha.value = result.sha;
     form.updated = result.frontmatter.updated ?? "";

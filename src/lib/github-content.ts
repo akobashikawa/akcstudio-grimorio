@@ -41,6 +41,8 @@ export type PostFile = {
   sha: string;
   frontmatter: PostFrontmatter;
   body: string;
+  // Keys outside the schema, in the order they appeared in the file.
+  unknownFrontmatter: Record<string, unknown>;
 };
 
 export type PostSummary = {
@@ -60,6 +62,7 @@ export type SavePostInput = {
   sha: string;
   frontmatter: PostFrontmatter;
   body: string;
+  unknownFrontmatter?: Record<string, unknown>;
 };
 
 export type SavePostResult = {
@@ -359,6 +362,7 @@ export async function getPost(
     sha: file.sha,
     frontmatter: parsed.frontmatter,
     body: parsed.body,
+    unknownFrontmatter: parsed.unknownFrontmatter,
   };
 }
 
@@ -383,7 +387,9 @@ export async function savePost(
       method: "PUT",
       body: JSON.stringify({
         message: `cms: update posts/${input.lang}/${input.slug}.md`,
-        content: encodeBase64(serializePost(frontmatter, input.body)),
+        content: encodeBase64(
+          serializePost(frontmatter, input.body, input.unknownFrontmatter),
+        ),
         branch: config.branch,
         sha: input.sha,
       }),
@@ -438,7 +444,7 @@ export async function createPost(
       method: "PUT",
       body: JSON.stringify({
         message: `cms: create posts/${input.lang}/${input.slug}.md`,
-        content: encodeBase64(serializePost(validation.value, input.body)),
+        content: encodeBase64(serializePost(validation.value, input.body, {})),
         branch: config.branch,
       }),
     },

@@ -426,6 +426,42 @@ test("List deletes a post after confirmation", async ({ page }) => {
   expect(deletes[0].branch).toBe("master");
 });
 
+test("Editor keeps unknown frontmatter keys when saving", async ({ page }) => {
+  const source = WELCOME_MD.replace("draft: false", "serie: x\ndraft: false");
+  const puts: { content: string }[] = [];
+  await openListWithWelcomePost(page, source);
+
+  // Registered after the helper: this route wins for welcome.md and lets the
+  // save reach the test instead of the helper's 404.
+  await page.route(`**${WELCOME_PATH}`, async (route) => {
+    const request = route.request();
+    if (request.method() === "PUT") {
+      puts.push(JSON.parse(request.postData() ?? "{}") as { content: string });
+      return route.fulfill(
+        jsonResponse({
+          content: { sha: "file-sha-2" },
+          commit: { sha: "commit-sha" },
+        }),
+      );
+    }
+    return route.fulfill(fileResponse(source));
+  });
+
+  await page
+    .getByRole("button", { name: /Welcome en\/welcome/ })
+    .first()
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Edit post", exact: true }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Save changes" }).click();
+
+  await expect.poll(() => puts.length).toBe(1);
+  const markdown = Buffer.from(puts[0].content, "base64").toString("utf8");
+  expect(markdown).toContain("serie: x");
+  expect(markdown).toMatch(/draft: false\nserie: x\n/);
+});
+
 test("Cancel keeps the post and sends no request", async ({ page }) => {
   const { deletes } = await openListWithWelcomePost(page);
 

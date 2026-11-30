@@ -4,6 +4,7 @@ import {
   type Category,
 } from "../data/post-options";
 import {
+  FRONTMATTER_FIELDS,
   parseFrontmatterSource,
   serializePostSource,
 } from "./frontmatter-format.js";
@@ -25,6 +26,8 @@ export type PostFrontmatter = {
 export type ParsedPost = {
   frontmatter: PostFrontmatter;
   body: string;
+  // Keys outside the schema, kept so a save does not drop another editor's data.
+  unknownFrontmatter: Record<string, unknown>;
 };
 
 export type FrontmatterErrors = Partial<Record<keyof PostFrontmatter, string>>;
@@ -34,6 +37,7 @@ export type FrontmatterValidation =
   | { ok: false; errors: FrontmatterErrors };
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+const KNOWN_FRONTMATTER_FIELDS = new Set<string>(FRONTMATTER_FIELDS);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -178,7 +182,15 @@ export function parsePostSource(
     throw new Error(`Invalid frontmatter. ${details}`);
   }
 
-  return { frontmatter: result.value, body };
+  return {
+    frontmatter: result.value,
+    body,
+    unknownFrontmatter: Object.fromEntries(
+      Object.entries(data).filter(
+        ([key]) => !KNOWN_FRONTMATTER_FIELDS.has(key),
+      ),
+    ),
+  };
 }
 
 export function serializePost(

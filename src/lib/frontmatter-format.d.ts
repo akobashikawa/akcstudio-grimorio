@@ -1,16 +1,6 @@
 export type FrontmatterRecord = Record<string, unknown>;
 
-export const FRONTMATTER_FIELDS: readonly [
-  "title",
-  "description",
-  "date",
-  "updated",
-  "lang",
-  "category",
-  "tags",
-  "featured",
-  "draft",
-];
+export const FRONTMATTER_FIELDS: readonly string[];
 
 export const CANONICAL_YAML_OPTIONS: {
   schema: "core";
