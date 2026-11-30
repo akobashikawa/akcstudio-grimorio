@@ -3,7 +3,10 @@ import {
   normalizeCategory,
   type Category,
 } from "../data/post-options";
-import { parse, stringify } from "yaml";
+import {
+  parseFrontmatterSource,
+  serializePostSource,
+} from "./frontmatter-format.js";
 
 export type PostLanguage = "en" | "es";
 
@@ -31,7 +34,6 @@ export type FrontmatterValidation =
   | { ok: false; errors: FrontmatterErrors };
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
-const FRONTMATTER_PATTERN = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -71,18 +73,21 @@ export function normalizeDate(value: unknown): string | undefined {
     : parsed.toISOString().slice(0, 10);
 }
 
+/** Trim and NFC-normalize a single tag. Commas are part of the tag. */
+export function normalizeTag(value: string): string {
+  return value.normalize("NFC").trim();
+}
+
 export function parseTags(value: unknown): string[] | undefined {
   if (typeof value === "string") {
-    return value
-      .split(",")
-      .map((tag) => tag.trim())
-      .filter(Boolean);
+    // Legacy: tags used to be edited as a comma-separated string.
+    return value.split(",").map(normalizeTag).filter(Boolean);
   }
   if (!Array.isArray(value)) return undefined;
   if (!value.every((tag): tag is string => typeof tag === "string")) {
     return undefined;
   }
-  return value.map((tag) => tag.trim()).filter(Boolean);
+  return value.map(normalizeTag).filter(Boolean);
 }
 
 export function validateFrontmatter(
@@ -161,10 +166,7 @@ export function parsePostSource(
   source: string,
   lang: PostLanguage,
 ): ParsedPost {
-  const match = FRONTMATTER_PATTERN.exec(source);
-  if (!match) throw new Error("Post is missing frontmatter.");
-
-  const data = parse(match[1]);
+  const { data, body } = parseFrontmatterSource(source);
   const result = validateFrontmatter(data, lang);
   if (!result.ok) {
     const details = Object.entries(result.errors)
@@ -173,39 +175,13 @@ export function parsePostSource(
     throw new Error(`Invalid frontmatter. ${details}`);
   }
 
-  return {
-    frontmatter: result.value,
-    body: source
-      .slice(match[0].length)
-      .replace(/\r\n/g, "\n")
-      .replace(/^\n+/, ""),
-  };
+  return { frontmatter: result.value, body };
 }
 
 export function serializePost(
   frontmatter: PostFrontmatter,
   body: string,
+  extras: Record<string, unknown> = {},
 ): string {
-  const ordered = {
-    title: frontmatter.title,
-    description: frontmatter.description,
-    date: frontmatter.date,
-    ...(frontmatter.updated ? { updated: frontmatter.updated } : {}),
-    lang: frontmatter.lang,
-    category: frontmatter.category,
-    tags: frontmatter.tags,
-    featured: frontmatter.featured,
-    draft: frontmatter.draft,
-  };
-  const yaml = stringify(ordered, {
-    lineWidth: 0,
-    defaultStringType: "QUOTE_DOUBLE",
-    defaultKeyType: "PLAIN",
-  });
-  const normalizedBody = body
-    .replace(/\r\n/g, "\n")
-    .replace(/^\n+/, "")
-    .trimEnd();
-
-  return `---\n${yaml}---\n\n${normalizedBody}${normalizedBody ? "\n" : ""}`;
+  return serializePostSource(frontmatter, body, extras);
 }
