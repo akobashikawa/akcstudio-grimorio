@@ -70,6 +70,7 @@ const missingPostIndexJson = JSON.stringify(missingPostIndex).replace(
 <script>
   import { ADMIN_STORAGE_KEYS } from "../lib/admin-config";
 
+  const OLD_SITE = "https://old.akcstudio.com";
   const POST_PATH = /^\/(?:(es)\/)?posts\/([a-z0-9]+(?:-[a-z0-9]+)*)$/;
 
   const indexElement = document.getElementById("missing-post-index");
@@ -122,27 +123,27 @@ const missingPostIndexJson = JSON.stringify(missingPostIndex).replace(
   if (archiveBlock && archiveText && archiveLink && (!block || block.hidden)) {
     const { pathname, search, hash } = window.location;
     const is404Route = /^\/(?:es\/)?404\/?$/.test(pathname);
+    const targetUrl =
+      !pathname || pathname === "/" || is404Route
+        ? `${OLD_SITE}/`
+        : `${OLD_SITE}${pathname}${search}${hash}`;
 
-    if (pathname && pathname !== "/" && !is404Route) {
-      const oldUrl = `https://old.akcstudio.com${pathname}${search}${hash}`;
-      archiveLink.setAttribute("href", oldUrl);
+    try {
+      const translations = JSON.parse(
+        archiveBlock.dataset.i18n || "{}",
+      ) as Record<string, { description?: string; action?: string }>;
+      const detectedLang =
+        pathname === "/es" || pathname.startsWith("/es/") ? "es" : "en";
+      const copy = translations[detectedLang];
 
-      try {
-        const translations = JSON.parse(
-          archiveBlock.dataset.i18n || "{}",
-        ) as Record<string, { description?: string; action?: string }>;
-        const detectedLang =
-          pathname === "/es" || pathname.startsWith("/es/") ? "es" : "en";
-        const copy = translations[detectedLang];
-
-        if (copy?.description) archiveText.textContent = copy.description;
-        if (copy?.action) archiveLink.textContent = copy.action;
-      } catch {
-        // Mantiene el texto renderizado por defecto si falla el parseo
-      }
-
-      archiveBlock.hidden = false;
+      if (copy?.description) archiveText.textContent = copy.description;
+      if (copy?.action) archiveLink.textContent = copy.action;
+    } catch {
+      // Conserva el texto por defecto si falla el parseo.
     }
+
+    archiveLink.setAttribute("href", targetUrl);
+    archiveBlock.hidden = false;
   }
 </script>
 
