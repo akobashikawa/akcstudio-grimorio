@@ -79,6 +79,9 @@ export function normalizeTag(value: string): string {
 }
 
 export function parseTags(value: unknown): string[] | undefined {
+  // A post without tags is valid: Pages CMS omits the key when the list is
+  // empty and the content schema defaults it to [].
+  if (value === undefined || value === null) return [];
   if (typeof value === "string") {
     // Legacy: tags used to be edited as a comma-separated string.
     return value.split(",").map(normalizeTag).filter(Boolean);

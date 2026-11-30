@@ -53,10 +53,7 @@ function toTagList(value) {
 }
 
 function normalizeBody(body) {
-  return body
-    .replace(/\r\n/g, "\n")
-    .replace(/^\n+/, "")
-    .trimEnd();
+  return body.replace(/\r\n/g, "\n").replace(/^\n+/, "").trimEnd();
 }
 
 export function parseFrontmatterSource(source) {
@@ -102,9 +99,13 @@ export function serializePostSource(frontmatter, body, extras = {}) {
     if (raw !== undefined) ordered[field] = raw;
   }
 
-  for (const [key, value] of Object.entries(extras ?? {})) {
-    if (FRONTMATTER_FIELDS.includes(key)) continue;
-    ordered[key] = value;
+  // Unknown keys already present in the parsed data are preserved, and an
+  // explicit extras object wins over them without changing their position.
+  for (const source of [frontmatter, extras]) {
+    for (const [key, value] of Object.entries(source ?? {})) {
+      if (FRONTMATTER_FIELDS.includes(key)) continue;
+      ordered[key] = value;
+    }
   }
 
   const yaml = stringify(ordered, CANONICAL_YAML_OPTIONS);
