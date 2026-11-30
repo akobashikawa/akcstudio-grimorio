@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { parsePostSource, serializePost } from "../src/lib/frontmatter";
 
 const OWNER = "akobashikawa";
 const REPO = "akcstudio-grimorio";
@@ -346,6 +347,17 @@ const WELCOME_MD = [
   "",
 ].join("\n");
 
+// WELCOME_MD is legacy admin style; this is what the canonical writer makes of
+// it, so saving it back without edits must be a no-op.
+const CANONICAL_WELCOME = (() => {
+  const parsed = parsePostSource(WELCOME_MD, "en");
+  return serializePost(
+    parsed.frontmatter,
+    parsed.body,
+    parsed.unknownFrontmatter,
+  );
+})();
+
 const fileResponse = (body: string = WELCOME_MD) =>
   jsonResponse({
     type: "file",
@@ -454,12 +466,47 @@ test("Editor keeps unknown frontmatter keys when saving", async ({ page }) => {
   await expect(
     page.getByRole("heading", { name: "Edit post", exact: true }),
   ).toBeVisible();
+  await page
+    .getByLabel("Body", { exact: true })
+    .fill("English body.\n\nExtra paragraph.\n");
   await page.getByRole("button", { name: "Save changes" }).click();
 
   await expect.poll(() => puts.length).toBe(1);
   const markdown = Buffer.from(puts[0].content, "base64").toString("utf8");
   expect(markdown).toContain("serie: x");
   expect(markdown).toMatch(/draft: false\nserie: x\n/);
+});
+
+test("Saving without changes does not create a commit", async ({ page }) => {
+  const puts: string[] = [];
+  await openListWithWelcomePost(page, CANONICAL_WELCOME);
+  await page.route(`**${WELCOME_PATH}`, async (route) => {
+    const request = route.request();
+    if (request.method() === "PUT") {
+      puts.push(request.postData() ?? "");
+      return route.fulfill(
+        jsonResponse({
+          content: { sha: "file-sha-2" },
+          commit: { sha: "commit-sha" },
+        }),
+      );
+    }
+    return route.fulfill(fileResponse(CANONICAL_WELCOME));
+  });
+
+  await page
+    .getByRole("button", { name: /Welcome en\/welcome/ })
+    .first()
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Edit post", exact: true }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Save changes" }).click();
+
+  await expect(page.locator(".admin-success")).toContainText(
+    "Saved. No changes.",
+  );
+  expect(puts).toHaveLength(0);
 });
 
 test("Cancel keeps the post and sends no request", async ({ page }) => {
@@ -726,6 +773,9 @@ test("Deploy indicator follows the workflow after a save", async ({ page }) => {
   await expect(
     page.getByRole("heading", { name: "Edit post", exact: true }),
   ).toBeVisible();
+  await page
+    .getByLabel("Body", { exact: true })
+    .fill("English body.\n\nEdited for the deploy test.\n");
   await page.getByRole("button", { name: "Save changes" }).click();
 
   await expect(page.locator(".admin-deploy")).toContainText("Deploy queued");
@@ -794,6 +844,9 @@ test("Deploy indicator reports a missing Actions permission", async ({
     .getByRole("button", { name: /Welcome en\/welcome/ })
     .first()
     .click();
+  await page
+    .getByLabel("Body", { exact: true })
+    .fill("English body.\n\nEdited before saving.\n");
   await page.getByRole("button", { name: "Save changes" }).click();
 
   await expect(page.locator(".admin-deploy")).toContainText(
@@ -852,6 +905,9 @@ test("Deploy indicator waits for the run to appear", async ({ page }) => {
     .getByRole("button", { name: /Welcome en\/welcome/ })
     .first()
     .click();
+  await page
+    .getByLabel("Body", { exact: true })
+    .fill("English body.\n\nEdited while waiting.\n");
   await page.getByRole("button", { name: "Save changes" }).click();
 
   await expect(page.locator(".admin-deploy")).toContainText("Deploy queued");

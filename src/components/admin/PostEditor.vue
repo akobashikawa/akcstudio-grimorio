@@ -175,7 +175,7 @@ async function save() {
     const commitSha = result.commitSha ?? "";
     savedMessage.value = commitSha
       ? `Saved. Commit ${commitSha.slice(0, 7)}.`
-      : "Saved.";
+      : "Saved. No changes.";
     emit(
       "saved",
       {
