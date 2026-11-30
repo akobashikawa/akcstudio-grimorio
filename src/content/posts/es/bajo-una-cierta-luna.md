@@ -1,13 +1,14 @@
 ---
-title: "Bajo una cierta luna"
-description: "Había un protocolo de cuarentena que debíamos seguir después de regresar. Nada de eso ha sucedido como esperaba."
+title: Bajo una cierta luna
+description: Había un protocolo de cuarentena que debíamos seguir después de
+  regresar. Nada de eso ha sucedido como esperaba.
 date: 2026-11-23
 lang: es
 category: stories
-tags: ["SciFi"]
+tags:
+  - SciFi
 featured: false
 ---
-
 ![Bajo una cierta luna](/covers/apolo11-amarizaje.jpg)
 
 Escucho el sonido de mi respiración. Con los ojos cerrados, trato de concentrarme en la única cosa cuyo control parece estar a mi alcance. No pienso en nada… nada, y mis emociones afloran. Mi mano empieza a temblar. Las lágrimas se escurren bajo mis párpados.

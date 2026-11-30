@@ -1,18 +1,17 @@
 ---
-title: "La violencia es el último recurso del incompetente"
-description: "Cuando solucionamos el problema equivocado"
-date: "2026-11-24"
-updated: "2026-11-25"
-lang: "es"
-category: "notes"
+title: La violencia es el último recurso del incompetente
+description: Cuando solucionamos el problema equivocado
+date: 2026-11-24
+updated: 2026-11-25
+lang: es
+category: notes
 tags:
-  - "SciFi"
-  - "Thinking"
-  - "Asimov"
+  - SciFi
+  - Thinking
+  - Asimov
 featured: false
 draft: false
 ---
-
 ![La violencia es el último recurso del incompetente](/covers/asimov.jpg)
 
 "La violencia es el último recurso del incompetente."

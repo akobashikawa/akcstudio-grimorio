@@ -1,13 +1,15 @@
 ---
-title: "Violence is the last refuge of the incompetent"
-description: "When we solve the wrong problem"
+title: Violence is the last refuge of the incompetent
+description: When we solve the wrong problem
 date: 2026-11-24
 lang: en
 category: notes
-tags: ["SciFi", "Thinking", "Asimov"]
+tags:
+  - SciFi
+  - Thinking
+  - Asimov
 featured: false
 ---
-
 ![Violence is the last refuge of the incompetent](/covers/asimov.webp)
 
 "Violence is the last refuge of the incompetent."
