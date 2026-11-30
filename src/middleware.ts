@@ -19,6 +19,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
 
     if (oldResponse.ok) {
       const headers = new Headers(oldResponse.headers);
+      headers.delete('X-Robots-Tag');
       headers.set('X-Fallback-Origin', 'old.akcstudio.com');
 
       return new Response(oldResponse.body, {
