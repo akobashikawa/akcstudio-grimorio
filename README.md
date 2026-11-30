@@ -6,7 +6,7 @@ Blog con Astro y Grimorio.
 
 A fast, bilingual blog theme for Astro, built for writing of any kind: guides, notes, essays, or a dev log. English and Spanish out of the box, light/dark themes, full-text search, and social images generated at build time. No client-side framework runs the page: Vue powers only the few interactive islands, everything else ships as static HTML.
 
-**[Live site](https://akcstudio-grimorio.akobashikawa.workers.dev)** · built with [Astro](https://astro.build), [Vue](https://vuejs.org) and [Tailwind CSS](https://tailwindcss.com).
+**[Live site](https://akcstudio.com)** · built with [Astro](https://astro.build), [Vue](https://vuejs.org) and [Tailwind CSS](https://tailwindcss.com).
 
 > Grimorio ships with example posts, projects, and copy so you can see every feature working. Replace them with your own — see [Make it yours](#make-it-yours).
 
@@ -289,7 +289,7 @@ Both options read the Node version from `.node-version` and pnpm from `package.j
 
 ```sh
 pnpm build && pnpm smoke
-pnpm smoke https://akcstudio-grimorio.akobashikawa.workers.dev
+pnpm smoke https://akcstudio.com
 ```
 
 The quality-check workflow runs the local variant on every push and pull request, and the deploy workflow runs it against production after each deploy.

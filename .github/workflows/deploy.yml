@@ -15,7 +15,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  SITE_URL: ${{ vars.SITE_URL || 'https://akcstudio-grimorio.akobashikawa.workers.dev' }}
+  SITE_URL: ${{ vars.SITE_URL || 'https://akcstudio.com' }}
 
 jobs:
   deploy:

@@ -33,7 +33,7 @@ function localized404() {
   };
 }
 
-const { SITE_URL = "https://akcstudio-grimorio.akobashikawa.workers.dev" } =
+const { SITE_URL = "https://akcstudio.com" } =
   loadEnv(process.env.NODE_ENV ?? "production", process.cwd(), "SITE_URL");
 const site = new URL(SITE_URL);
 if (
