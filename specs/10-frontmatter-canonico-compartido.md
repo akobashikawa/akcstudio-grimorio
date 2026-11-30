@@ -1,6 +1,6 @@
 # SPEC 10 — Frontmatter canónico compartido con Pages CMS
 
-> **Status:** Approved
+> **Status:** Implemented
 > **Depends on:** SPEC 01, SPEC 02
 > **Date:** 2026-11-30
 > **Objective:** Un único writer de frontmatter que produzca el mismo YAML que Pages CMS para `/admin/`, los scripts y el guard de CI.

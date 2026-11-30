@@ -70,8 +70,8 @@ function parsePost(lang: Language, file: string): PostFixture {
     description: text(data.description),
     date: text(data.date),
     category: text(data.category),
-    // Pages CMS writes tags as a block list; the schema also accepts inline
-    // arrays. Both arrive as a string[].
+    // The canonical frontmatter writes tags as a block list; the parser also
+    // accepts inline arrays and a missing key. All arrive as a string[].
     tags: Array.isArray(data.tags) ? data.tags.map(String) : [],
     featured: data.featured === true,
     draft: data.draft === true,

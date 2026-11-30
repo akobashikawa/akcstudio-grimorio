@@ -108,19 +108,23 @@ It creates `en/my-post.md` and `es/my-post.md` as drafts with the same slug. The
 
 ```yaml
 ---
-title: "My post"
-description: "One or two sentences. Used for SEO and the social card."
+title: My post
+description: One or two sentences. Used for SEO and the social card.
 date: 2026-09-20
-lang: en # must match the folder
-category: notes # guides | notes | stories
-tags: ["Guides", "Astro"]
-featured: false # featured posts are highlighted on the home page
-draft: false # drafts are excluded from the build
-updated: 2026-10-01 # optional: last-reviewed date, used in the sitemap
+updated: 2026-10-01
+lang: en
+category: notes
+tags:
+  - Guides
+  - Astro
+featured: false
+draft: false
 ---
 ```
 
-`pnpm check` (and therefore `pnpm build`) runs `pnpm check:posts`: `lang` must match the folder, and a published post without a translation produces a warning.
+`lang` must match the folder (`en` or `es`), `category` is one of `guides`, `notes` or `stories`, and `updated` is optional and only used for the sitemap. This is the canonical frontmatter: plain scalars, block tag lists and no comments; saving a post from either editor rewrites it in this shape and keeps any extra keys at the end.
+
+`pnpm check` (and therefore `pnpm build`) runs `pnpm check:posts`: `lang` must match the folder, a published post without a translation produces a warning, and the frontmatter must be canonical. `pnpm format:frontmatter --write` rewrites every post in place.
 
 The body is standard Markdown: headings, tables, fenced code (with a copy button and syntax highlighting), blockquotes, and images all work.
 

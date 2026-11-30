@@ -208,8 +208,9 @@ test("New post creates one file in the chosen language", async ({ page }) => {
   const markdown = Buffer.from(String(puts[0].body.content), "base64").toString(
     "utf8",
   );
-  expect(markdown).toContain('title: "Canción de otoño"');
-  expect(markdown).toContain('lang: "en"');
+  expect(markdown).toContain("title: Canción de otoño");
+  expect(markdown).toContain("lang: en");
+  expect(markdown).toContain("tags: []");
   expect(markdown).toContain("draft: true");
   expect(markdown).toContain("Cuerpo de prueba.");
 });

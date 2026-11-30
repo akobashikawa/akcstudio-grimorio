@@ -109,9 +109,10 @@ Convenciones:
 - Ruta remota: `src/content/posts/{lang}/{slug}.md`.
 - Slugs válidos: `^[a-z0-9]+(?:-[a-z0-9]+)*$`.
 - El `lang` del frontmatter debe coincidir con la carpeta.
-- Las fechas se serializan como cadenas `YYYY-MM-DD`, no como objetos `Date`.
+- Las fechas se escriben como `YYYY-MM-DD` sin comillas; Astro las convierte con `z.coerce.date()`.
 - El frontmatter se escribe en este orden: `title`, `description`, `date`, `updated`, `lang`, `category`, `tags`, `featured`, `draft`.
-- Los tags se guardan como array de strings entre comillas dobles.
+- Los tags se escriben como lista en bloque y sin comillas, salvo que el valor sea ambiguo (por ejemplo, una fecha).
+- El writer es único (`src/lib/frontmatter-format.js`) y comparte formato con Pages CMS: scalars planos, plegado a 80 columnas y claves desconocidas al final.
 - Los commits usan `cms: update posts/{lang}/{slug}.md` y `cms: create posts/en/{slug}.md and posts/es/{slug}.md`.
 
 ### Creación bilingüe
