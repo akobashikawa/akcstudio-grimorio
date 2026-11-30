@@ -9,6 +9,7 @@ import {
 import BaseLayout from "../layouts/BaseLayout.astro";
 import { getPostId, getPosts } from "../lib/posts";
 
+const OLD_SITE = "https://old.akcstudio.com";
 const lang = getLanguageFromPath(Astro.url.pathname);
 const t = useTranslations(lang);
 const entries = await Promise.all(
@@ -45,12 +46,17 @@ const missingPostIndexJson = JSON.stringify(missingPostIndex).replace(
           {t("error.createPost")}
         </a>
       </div>
-      <div id="old-archive-cta" class="missing-post-cta" hidden>
-        <p id="old-archive-text">{t("error.oldArchiveDescription")}</p>
+      <div
+        id="old-archive-cta"
+        class="missing-post-cta"
+        data-old-site={OLD_SITE}
+        hidden
+      >
+        <p>{t("error.oldArchiveDescription")}</p>
         <a
           id="old-archive-link"
           class="btn secondary"
-          href="https://old.akcstudio.com/"
+          href={OLD_SITE}
           target="_blank"
           rel="noopener noreferrer"
         >
@@ -70,7 +76,6 @@ const missingPostIndexJson = JSON.stringify(missingPostIndex).replace(
 <script>
   import { ADMIN_STORAGE_KEYS } from "../lib/admin-config";
 
-  const OLD_SITE = "https://old.akcstudio.com";
   const POST_PATH = /^\/(?:(es)\/)?posts\/([a-z0-9]+(?:-[a-z0-9]+)*)$/;
 
   const indexElement = document.getElementById("missing-post-index");
@@ -117,30 +122,16 @@ const missingPostIndexJson = JSON.stringify(missingPostIndex).replace(
   }
 
   const archiveBlock = document.getElementById("old-archive-cta");
-  const archiveText = document.getElementById("old-archive-text");
   const archiveLink = document.getElementById("old-archive-link");
+  const oldSite = archiveBlock?.dataset.oldSite;
 
-  if (archiveBlock && archiveText && archiveLink && (!block || block.hidden)) {
+  if (archiveBlock && archiveLink && oldSite && (!block || block.hidden)) {
     const { pathname, search, hash } = window.location;
     const is404Route = /^\/(?:es\/)?404\/?$/.test(pathname);
     const targetUrl =
       !pathname || pathname === "/" || is404Route
-        ? `${OLD_SITE}/`
-        : `${OLD_SITE}${pathname}${search}${hash}`;
-
-    try {
-      const translations = JSON.parse(
-        archiveBlock.dataset.i18n || "{}",
-      ) as Record<string, { description?: string; action?: string }>;
-      const detectedLang =
-        pathname === "/es" || pathname.startsWith("/es/") ? "es" : "en";
-      const copy = translations[detectedLang];
-
-      if (copy?.description) archiveText.textContent = copy.description;
-      if (copy?.action) archiveLink.textContent = copy.action;
-    } catch {
-      // Conserva el texto por defecto si falla el parseo.
-    }
+        ? `${oldSite}/`
+        : `${oldSite}${pathname}${search}${hash}`;
 
     archiveLink.setAttribute("href", targetUrl);
     archiveBlock.hidden = false;

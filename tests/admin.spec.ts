@@ -312,6 +312,21 @@ test("404 offers the missing translation when signed in", async ({ page }) => {
     "/admin/?new=1&lang=es&fromLang=en&fromSlug=only-in-english",
   );
   await expect(link).toContainText("Crearlo en este idioma");
+  await expect(page.locator("#old-archive-cta")).toBeHidden();
+});
+
+test("404 points anonymous readers to the previous site", async ({ page }) => {
+  const html = await missingTranslation404(page);
+  await page.route("**/es/posts/**", (route) =>
+    route.fulfill({ status: 404, contentType: "text/html", body: html }),
+  );
+
+  await page.goto("/es/posts/only-in-english/");
+  await expect(page.locator("#old-archive-cta")).toBeVisible();
+  await expect(page.locator("#old-archive-link")).toHaveAttribute(
+    "href",
+    "https://old.akcstudio.com/es/posts/only-in-english/",
+  );
 });
 
 const WELCOME_PATH = `/repos/${OWNER}/${REPO}/contents/src/content/posts/en/welcome.md`;
