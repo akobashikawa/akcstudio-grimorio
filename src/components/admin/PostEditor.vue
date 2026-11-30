@@ -172,7 +172,10 @@ async function save() {
     });
     sha.value = result.sha;
     form.updated = result.frontmatter.updated ?? "";
-    savedMessage.value = `Saved. Commit ${result.commitSha.slice(0, 7)}.`;
+    const commitSha = result.commitSha ?? "";
+    savedMessage.value = commitSha
+      ? `Saved. Commit ${commitSha.slice(0, 7)}.`
+      : "Saved.";
     emit(
       "saved",
       {
@@ -185,7 +188,7 @@ async function save() {
         updated: result.frontmatter.updated,
         sha: result.sha,
       },
-      result.commitSha,
+      commitSha,
     );
   } catch (reason) {
     if (reason instanceof GithubApiError && reason.status === 401) {

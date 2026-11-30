@@ -67,7 +67,9 @@ export type SavePostInput = {
 
 export type SavePostResult = {
   sha: string;
-  commitSha: string;
+  // null when the file was already identical and no commit was created
+  commitSha: string | null;
+  changed: boolean;
   frontmatter: PostFrontmatter;
 };
 
@@ -379,16 +381,45 @@ export async function savePost(
     throw new Error(`Invalid frontmatter. ${details}`);
   }
 
+  const path = postPath(input.lang, input.slug);
+  // Read the current file to tell a real edit from a save with no changes.
+  // The PUT still uses the client's sha, so a stale edit keeps getting a 409.
+  const current = await getPost(config, token, input.lang, input.slug);
+  const unknownFrontmatter =
+    input.unknownFrontmatter ?? current.unknownFrontmatter;
+  const unchangedFrontmatter: PostFrontmatter = {
+    ...validation.value,
+    ...(current.frontmatter.updated
+      ? { updated: current.frontmatter.updated }
+      : {}),
+  };
+  const unchanged =
+    serializePost(unchangedFrontmatter, input.body, unknownFrontmatter) ===
+    serializePost(
+      current.frontmatter,
+      current.body,
+      current.unknownFrontmatter,
+    );
+
+  if (unchanged) {
+    return {
+      sha: current.sha,
+      commitSha: null,
+      changed: false,
+      frontmatter: unchangedFrontmatter,
+    };
+  }
+
   const frontmatter = { ...validation.value, updated: today() };
   const response = await githubJson<ContentsPutResponse>(
-    `${repoPath(config)}/contents/${postPath(input.lang, input.slug)}`,
+    `${repoPath(config)}/contents/${path}`,
     token,
     {
       method: "PUT",
       body: JSON.stringify({
         message: `cms: update posts/${input.lang}/${input.slug}.md`,
         content: encodeBase64(
-          serializePost(frontmatter, input.body, input.unknownFrontmatter),
+          serializePost(frontmatter, input.body, unknownFrontmatter),
         ),
         branch: config.branch,
         sha: input.sha,
@@ -399,6 +430,7 @@ export async function savePost(
   return {
     sha: response.content.sha,
     commitSha: response.commit.sha,
+    changed: true,
     frontmatter,
   };
 }
