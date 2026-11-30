@@ -3,6 +3,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join, relative } from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
+import { isCanonicalSource } from "../src/lib/frontmatter-format.js";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const languages = ["en", "es"];
@@ -22,9 +23,25 @@ function posts(lang) {
     .sort();
 }
 
-function frontmatter(file) {
-  const source = readFileSync(file, "utf8");
+function extractFrontmatter(source) {
   return /^---\r?\n([\s\S]*?)\r?\n---/.exec(source)?.[1] ?? "";
+}
+
+function frontmatter(file) {
+  return extractFrontmatter(readFileSync(file, "utf8"));
+}
+
+// Compare the file with what the canonical writer would produce. The guard
+// accepts a missing `tags` key because Pages CMS omits it, but the writer
+// always emits `tags: []`; both parse to the same frontmatter.
+function canonicalProblem(source) {
+  try {
+    return isCanonicalSource(source)
+      ? undefined
+      : "frontmatter is not canonical (run pnpm format:frontmatter --write)";
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
 }
 
 function field(frontmatterSource, name) {
@@ -50,7 +67,8 @@ for (const lang of languages) {
     const slug = name.replace(/\.md$/, "");
     const file = postFile(lang, name);
     const path = relative(root, file);
-    const data = frontmatter(file);
+    const source = readFileSync(file, "utf8");
+    const data = extractFrontmatter(source);
     if (!slugs[other].has(slug) && field(data, "draft") !== "true") {
       unpaired += 1;
       warnings.push(`${path}: no ${other} translation yet`);
@@ -70,6 +88,8 @@ for (const lang of languages) {
     if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) {
       warnings.push(`${path}: slug is not lowercase kebab-case`);
     }
+    const formatProblem = canonicalProblem(source);
+    if (formatProblem) problems.push(`${path}: ${formatProblem}`);
   }
 }
 

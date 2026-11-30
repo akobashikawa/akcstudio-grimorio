@@ -114,3 +114,19 @@ export function serializePostSource(frontmatter, body, extras = {}) {
   // CMS writes and what "no leading blank lines" means for the body.
   return `---\n${yaml}---\n${normalizedBody}${normalizedBody ? "\n" : ""}`;
 }
+
+// Remove the `tags: []` line from inside the frontmatter, if present.
+function withoutEmptyTagsLine(source) {
+  const end = source.indexOf("\n---", 4);
+  if (end === -1) return source;
+  return source.slice(0, end).replace(/^tags: \[\]\n/m, "") + source.slice(end);
+}
+
+// True when the source already matches what the writer would produce. A
+// missing `tags` key is accepted: Pages CMS omits it when the list is empty,
+// and the content schema defaults it to [].
+export function isCanonicalSource(source) {
+  const { data, body } = parseFrontmatterSource(source);
+  const expected = serializePostSource(data, body);
+  return expected === source || withoutEmptyTagsLine(expected) === source;
+}

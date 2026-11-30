@@ -28,3 +28,5 @@ export function serializePostSource(
   body: string,
   extras?: FrontmatterRecord,
 ): string;
+
+export function isCanonicalSource(source: string): boolean;

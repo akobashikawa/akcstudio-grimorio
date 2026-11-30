@@ -6,6 +6,7 @@ import { join, relative } from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 import {
+  isCanonicalSource,
   parseFrontmatterSource,
   serializePostSource,
 } from "../src/lib/frontmatter-format.js";
@@ -65,8 +66,9 @@ for (const file of files) {
   const source = readFileSync(path, "utf8");
   try {
     const { data, body } = parseFrontmatterSource(source);
-    const output = serializePostSource(data, body);
-    if (output !== source) stale.push({ file, path, output });
+    if (!isCanonicalSource(source)) {
+      stale.push({ file, path, output: serializePostSource(data, body) });
+    }
   } catch (error) {
     invalid.push({
       file,

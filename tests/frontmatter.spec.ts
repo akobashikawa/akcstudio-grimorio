@@ -8,6 +8,7 @@ import {
   type PostFrontmatter,
 } from "../src/lib/frontmatter";
 import {
+  isCanonicalSource,
   parseFrontmatterSource,
   serializePostSource,
 } from "../src/lib/frontmatter-format.js";
@@ -185,6 +186,29 @@ test.describe("frontmatter codec", () => {
     ]);
     expect(parseTags("Astro, Blog")).toEqual(["Astro", "Blog"]);
     expect(parseTags(42)).toBeUndefined();
+  });
+
+  test("accepts a missing tags key as canonical", () => {
+    const canonical = [
+      "---",
+      "title: A post",
+      "description: A description.",
+      "date: 2026-11-30",
+      "lang: en",
+      "category: notes",
+      "featured: false",
+      "draft: false",
+      "---",
+      "Body.",
+      "",
+    ].join("\n");
+
+    expect(isCanonicalSource(canonical)).toBe(true);
+    expect(
+      isCanonicalSource(
+        canonical.replace("featured:", 'tags: ["X"]\nfeatured:'),
+      ),
+    ).toBe(false);
   });
 
   test("is idempotent", () => {
