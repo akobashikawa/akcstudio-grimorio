@@ -1,13 +1,14 @@
 ---
-title: "Under a Certain Moon"
-description: "There was a quarantine protocol we were supposed to follow after returning. None of it has gone the way I expected."
+title: Under a Certain Moon
+description: There was a quarantine protocol we were supposed to follow after
+  returning. None of it has gone the way I expected.
 date: 2026-11-23
 lang: en
 category: stories
-tags: ["SciFi"]
+tags:
+  - SciFi
 featured: false
 ---
-
 ![Bajo una cierta luna](/covers/apolo11-amarizaje.jpg)
 
 I listen to the sound of my own breathing. Eyes closed, I try to hold on to the one thing that still seems to be within my power. I think of nothing… nothing at all, and my feelings rise to the surface. My hand begins to shake. Tears slip out from under my eyelids.

@@ -308,4 +308,3 @@ Al guardar este archivo en la rama principal de tu sitio, Pages CMS habilitará 
 
 - **Causa:** Suele deberse a tres detalles: olvidar hacer **Redeploy** en Vercel después de guardar las variables, dejar una barra diagonal `/` al final de `BASE_URL`, o pegar un `CRYPTO_KEY` que no mide exactamente 64 caracteres hexadecimales.
 - **Solución:** Revisa `BASE_URL` y `CRYPTO_KEY` en Vercel y lanza un nuevo **Redeploy**.
-

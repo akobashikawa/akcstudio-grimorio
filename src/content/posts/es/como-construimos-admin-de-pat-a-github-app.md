@@ -1,6 +1,7 @@
 ---
-title: "Cómo construimos /admin/: de un PAT en el navegador a una sesión de GitHub App"
-description: "La historia técnica del editor de posts de este sitio."
+title: "Cómo construimos /admin/: de un PAT en el navegador a una sesión de
+  GitHub App"
+description: La historia técnica del editor de posts de este sitio.
 date: 2026-11-27
 lang: es
 category: guides
@@ -14,7 +15,6 @@ tags:
 featured: false
 draft: false
 ---
-
 Este sitio es estático: Astro genera HTML en el build y Cloudflare lo sirve. Editar el contenido desde el navegador sin tocar Git es cómodo, pero introduce una pregunta incómoda: **¿quién autoriza el commit y con qué credencial?** Esta guía cuenta cómo respondimos esa pregunta dos veces, por qué la primera respuesta era mala y cómo llegamos a la actual. Las decisiones quedaron registradas en `specs/` dentro del repositorio.
 
 ## El problema: un sitio estático que quiere escribir

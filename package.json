@@ -33,6 +33,7 @@
     "test:a11y": "playwright test tests/a11y.spec.ts",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
+    "format:frontmatter": "node scripts/format-frontmatter.mjs",
     "generate-types": "wrangler types --include-runtime=false"
   },
   "dependencies": {

@@ -1,17 +1,17 @@
 ---
-title: "Writing with Markdown"
-description: "A tour of every element you can use in a post: headings, emphasis, lists, code, tables, quotes, and images."
-date: "2026-01-20"
-updated: "2026-11-28"
-lang: "en"
-category: "notes"
+title: Writing with Markdown
+description: "A tour of every element you can use in a post: headings, emphasis,
+  lists, code, tables, quotes, and images."
+date: 2026-01-20
+updated: 2026-11-28
+lang: en
+category: notes
 tags:
-  - "Markdown"
-  - "Writing"
+  - Markdown
+  - Writing
 featured: false
 draft: false
 ---
-
 This post is a living cheatsheet: it shows how each Markdown element looks in the template. Use it as a reference while you write, and delete it once you no longer need it.
 
 Every post starts with a small block of data (the _frontmatter_) between lines of three dashes:

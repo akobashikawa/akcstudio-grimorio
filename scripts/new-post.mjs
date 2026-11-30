@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
+import { serializePostSource } from "../src/lib/frontmatter-format.js";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const languages = ["en", "es"];
@@ -145,21 +146,23 @@ for (const { file } of files) {
   }
 }
 
-const frontmatter = (lang) => `---
-title: ${JSON.stringify(title)}
-description: ${JSON.stringify(
-  lang === "es" ? "Descripción pendiente." : "Pending description.",
-)}
-date: ${date}
-lang: ${lang}
-category: ${options.category}
-tags: []
-featured: false
-draft: ${options.draft}
----
-
-${lang === "es" ? "Escribe aquí el contenido del post." : "Write the post body here."}
-`;
+const frontmatter = (lang) =>
+  serializePostSource(
+    {
+      title,
+      description:
+        lang === "es" ? "Descripción pendiente." : "Pending description.",
+      date,
+      lang,
+      category: options.category,
+      tags: [],
+      featured: false,
+      draft: options.draft,
+    },
+    lang === "es"
+      ? "Escribe aquí el contenido del post."
+      : "Write the post body here.",
+  );
 
 for (const { lang, file } of files) {
   mkdirSync(dirname(file), { recursive: true });

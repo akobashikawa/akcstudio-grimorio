@@ -1,18 +1,17 @@
 ---
-title: "Pages CMS para editar posts Astro"
-description: "Cómo editar tus posts aprovechando el backend de GitHub"
-date: "2026-11-25"
-updated: "2026-11-25"
-lang: "es"
-category: "guides"
+title: Pages CMS para editar posts Astro
+description: Cómo editar tus posts aprovechando el backend de GitHub
+date: 2026-11-25
+updated: 2026-11-25
+lang: es
+category: guides
 tags:
-  - "Astro"
-  - "GitHub"
-  - "CMS"
+  - Astro
+  - GitHub
+  - CMS
 featured: false
 draft: false
 ---
-
 ![](/covers/pages-cms-icon.png)
 
 Astro permite crear un blog con páginas estáticas.

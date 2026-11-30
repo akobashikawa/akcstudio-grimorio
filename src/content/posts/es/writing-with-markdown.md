@@ -1,13 +1,15 @@
 ---
-title: "Escribir con Markdown"
-description: "Un recorrido por todos los elementos que puedes usar en un artículo: encabezados, énfasis, listas, código, tablas, citas e imágenes."
+title: Escribir con Markdown
+description: "Un recorrido por todos los elementos que puedes usar en un
+  artículo: encabezados, énfasis, listas, código, tablas, citas e imágenes."
 date: 2026-01-20
 lang: es
 category: notes
-tags: ["Markdown", "Writing"]
+tags:
+  - Markdown
+  - Writing
 featured: false
 ---
-
 Este artículo es una chuleta viva: muestra cómo se ve cada elemento de Markdown en la plantilla. Úsalo como referencia mientras escribes y bórralo cuando ya no lo necesites.
 
 Cada post empieza con un pequeño bloque de datos (el _frontmatter_) entre líneas de tres guiones:
