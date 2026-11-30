@@ -33,8 +33,11 @@ function localized404() {
   };
 }
 
-const { SITE_URL = "https://akcstudio.com" } =
-  loadEnv(process.env.NODE_ENV ?? "production", process.cwd(), "SITE_URL");
+const { SITE_URL = "https://akcstudio.com" } = loadEnv(
+  process.env.NODE_ENV ?? "production",
+  process.cwd(),
+  "SITE_URL",
+);
 const site = new URL(SITE_URL);
 if (
   !["http:", "https:"].includes(site.protocol) ||
