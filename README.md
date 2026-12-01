@@ -170,6 +170,7 @@ The admin authenticates through a GitHub App and a server session: no GitHub tok
    - Permissions: **Contents: Read and write**, **Metadata: Read-only** and **Actions: Read-only** (the admin shows the deploy status of the commits you save).
    - Check **Expire user authorization tokens**; it provides the 8-hour access token and the 6-month refresh token the session renews automatically.
    - Install it on **Only select repositories** → `akcstudio-grimorio`.
+   - Under **Where can this GitHub App be installed?**, choose **Only on this account**. This is what restricts the admin to the app owner: GitHub answers any other account with a 404 at `github.com/login/oauth/authorize`, before the callback runs, even when the repository is public. Do not switch it to **Any account** unless you want other GitHub users to authorize the app; repository write permission (`canWrite`) would still block them from editing, but the private app stops the flow earlier.
 2. Store the app credentials as Cloudflare secrets: `npx wrangler secret put GITHUB_APP_CLIENT_ID` and `npx wrangler secret put GITHUB_APP_CLIENT_SECRET`.
 3. For local development, create a `.dev.vars` file at the root (already gitignored) with the same two variables; `astro dev` reads it through the Cloudflare Vite plugin.
 4. Open `/admin/` and press **Connect with GitHub**. The session lives in the Worker (KV binding `SESSION`) behind an `httpOnly` cookie and lasts 90 days; the browser only ever receives an 8-hour access token, kept in memory.
