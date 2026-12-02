@@ -229,7 +229,7 @@ test("Admin prefills a translation from the query", async ({ page }) => {
     "date: 2026-01-02",
     "lang: en",
     "category: notes",
-    'tags: ["Astro"]',
+    'tags: ["Astro", "IA, ética"]',
     "featured: true",
     "draft: false",
     "---",
@@ -276,7 +276,17 @@ test("Admin prefills a translation from the query", async ({ page }) => {
   await expect(page.getByLabel("Description")).toHaveValue(
     "English description",
   );
-  await expect(page.getByLabel("Tags")).toHaveValue("Astro");
+  await expect(page.getByLabel("Tags")).toHaveValue("");
+  await expect(page.locator(".chip-input .chip span")).toHaveText([
+    "Astro",
+    "IA, ética",
+  ]);
+  await expect(
+    page.getByRole("button", { name: "Remove tag Astro" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Remove tag IA, ética" }),
+  ).toBeVisible();
   await expect(page.getByLabel("Featured")).toBeChecked();
   await expect(page.getByLabel("Draft (hidden from the site)")).toBeChecked();
   await expect(page.getByLabel("Body", { exact: true })).toHaveValue(
@@ -508,6 +518,111 @@ test("Saving without changes does not create a commit", async ({ page }) => {
     "Saved. No changes.",
   );
   expect(puts).toHaveLength(0);
+});
+
+test("Editor edits tags as chips and writes them in order", async ({
+  page,
+}) => {
+  const puts: { content: string }[] = [];
+  await openListWithWelcomePost(page);
+  // Registered after the helper: this route wins for welcome.md and captures
+  // the save instead of the helper's 404.
+  await page.route(`**${WELCOME_PATH}`, async (route) => {
+    const request = route.request();
+    if (request.method() === "PUT") {
+      puts.push(JSON.parse(request.postData() ?? "{}") as { content: string });
+      return route.fulfill(
+        jsonResponse({
+          content: { sha: "file-sha-2" },
+          commit: { sha: "commit-sha" },
+        }),
+      );
+    }
+    return route.fulfill(fileResponse());
+  });
+
+  await page
+    .getByRole("button", { name: /Welcome en\/welcome/ })
+    .first()
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Edit post", exact: true }),
+  ).toBeVisible();
+
+  const input = page.getByLabel("Tags");
+  const chips = page.locator(".chip-input .chip");
+  await expect(input).toHaveValue("");
+  await expect(chips).toHaveCount(1);
+  await expect(
+    page.getByRole("button", { name: "Remove tag Astro" }),
+  ).toBeVisible();
+
+  // The comma is literal: Enter adds one tag, not two, and does not submit.
+  await input.fill("IA, ética");
+  await input.press("Enter");
+  await expect(chips).toHaveCount(2);
+  await expect(chips.nth(1).locator("span")).toHaveText("IA, ética");
+  await expect(input).toHaveValue("");
+  expect(puts).toHaveLength(0);
+
+  // An exact duplicate is ignored and stays in the input so the user sees it.
+  await input.fill("Astro");
+  await input.press("Enter");
+  await expect(chips).toHaveCount(2);
+  await expect(input).toHaveValue("Astro");
+
+  // Backspace with an empty input removes the last chip.
+  await input.fill("");
+  await input.press("Backspace");
+  await expect(chips).toHaveCount(1);
+  await expect(chips.first().locator("span")).toHaveText("Astro");
+
+  // The chip button removes its own chip.
+  await page.getByRole("button", { name: "Remove tag Astro" }).click();
+  await expect(chips).toHaveCount(0);
+
+  await input.fill("IA, ética");
+  await input.press("Enter");
+  await input.fill("Astro");
+  await input.press("Enter");
+  await expect(chips).toHaveCount(2);
+
+  // Text left in the input is committed when the form is saved.
+  await input.fill("Sin Enter");
+  await page.getByRole("button", { name: "Save changes" }).click();
+
+  await expect.poll(() => puts.length).toBe(1);
+  const markdown = Buffer.from(puts[0].content, "base64").toString("utf8");
+  expect(markdown).toContain("tags:\n  - IA, ética\n  - Astro\n  - Sin Enter");
+});
+
+test("Editor writes an empty tag list as tags: []", async ({ page }) => {
+  const puts: { content: string }[] = [];
+  await openListWithWelcomePost(page);
+  await page.route(`**${WELCOME_PATH}`, async (route) => {
+    const request = route.request();
+    if (request.method() === "PUT") {
+      puts.push(JSON.parse(request.postData() ?? "{}") as { content: string });
+      return route.fulfill(
+        jsonResponse({
+          content: { sha: "file-sha-2" },
+          commit: { sha: "commit-sha" },
+        }),
+      );
+    }
+    return route.fulfill(fileResponse());
+  });
+
+  await page
+    .getByRole("button", { name: /Welcome en\/welcome/ })
+    .first()
+    .click();
+  await page.getByRole("button", { name: "Remove tag Astro" }).click();
+  await page.getByRole("button", { name: "Save changes" }).click();
+
+  await expect.poll(() => puts.length).toBe(1);
+  const markdown = Buffer.from(puts[0].content, "base64").toString("utf8");
+  expect(markdown).toContain("tags: []");
 });
 
 test("Cancel keeps the post and sends no request", async ({ page }) => {

@@ -9,12 +9,12 @@ import {
   type PostSummary,
 } from "../../lib/github-content";
 import {
-  parseTags,
   validateFrontmatter,
   type FrontmatterErrors,
   type PostFrontmatter,
 } from "../../lib/frontmatter";
 import MarkdownPreview from "./MarkdownPreview.vue";
+import TagListInput from "./TagListInput.vue";
 
 const props = defineProps<{
   repo: AdminRepoConfig;
@@ -37,13 +37,14 @@ const form = reactive({
   date: "",
   updated: "",
   category: "notes" as string,
-  tags: "",
+  tags: [] as string[],
   featured: false,
   draft: true,
   body: "",
 });
 
 const sha = ref("");
+const tagInput = ref<InstanceType<typeof TagListInput> | null>(null);
 const unknownFrontmatter = ref<Record<string, unknown>>({});
 const loading = ref(true);
 const saving = ref(false);
@@ -81,7 +82,7 @@ function fill(
   form.date = frontmatter.date;
   form.updated = frontmatter.updated ?? "";
   form.category = frontmatter.category;
-  form.tags = frontmatter.tags.join(", ");
+  form.tags = [...frontmatter.tags];
   form.featured = frontmatter.featured;
   form.draft = frontmatter.draft;
   form.body = body;
@@ -141,6 +142,9 @@ async function save() {
   savedMessage.value = "";
   conflict.value = false;
 
+  // The input may hold a tag the user typed but did not confirm with Enter.
+  tagInput.value?.commitPending();
+
   const candidate: PostFrontmatter = {
     title: form.title,
     description: form.description,
@@ -148,7 +152,7 @@ async function save() {
     ...(form.updated ? { updated: form.updated } : {}),
     lang: props.post.lang,
     category: form.category as Category,
-    tags: parseTags(form.tags) ?? [],
+    tags: [...form.tags],
     featured: form.featured,
     draft: form.draft,
   };
@@ -291,19 +295,17 @@ async function save() {
         </label>
       </div>
 
-      <label class="admin-field">
-        <span>Tags</span>
-        <input
+      <div class="admin-tags-field">
+        <TagListInput
+          id="admin-editor-tags"
+          ref="tagInput"
           v-model="form.tags"
-          type="text"
-          placeholder="Astro, Markdown"
-          :class="{ invalid: errors.tags }"
+          :invalid="Boolean(errors.tags)"
         />
-        <small class="admin-field-help">Comma-separated.</small>
         <small v-if="errors.tags" class="admin-field-error">
           {{ errors.tags }}
         </small>
-      </label>
+      </div>
 
       <div class="admin-checks">
         <label>
@@ -445,6 +447,10 @@ async function save() {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 14px;
+}
+.admin-tags-field {
+  display: grid;
+  gap: 5px;
 }
 .admin-field {
   display: grid;
