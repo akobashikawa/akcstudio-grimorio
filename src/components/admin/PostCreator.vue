@@ -19,6 +19,7 @@ import {
 } from "../../lib/frontmatter";
 import { slugify } from "../../lib/slug";
 import MarkdownPreview from "./MarkdownPreview.vue";
+import TagListInput from "./TagListInput.vue";
 
 const props = defineProps<{
   repo: AdminRepoConfig;
@@ -51,13 +52,14 @@ const form = reactive({
   description: props.prefill?.description ?? "",
   date: props.prefill?.date ?? today(),
   category: category as string,
-  tags: props.prefill?.tags.join(", ") ?? "",
+  tags: [...(props.prefill?.tags ?? [])],
   featured: props.prefill?.featured ?? false,
   draft: true,
   body: props.prefill?.body ?? "",
 });
 
 const saving = ref(false);
+const tagInput = ref<InstanceType<typeof TagListInput> | null>(null);
 const error = ref("");
 const slugError = ref("");
 const errors = ref<FrontmatterErrors>({});
@@ -94,6 +96,8 @@ function generateSlug() {
 }
 
 function validate(): PostFrontmatter | undefined {
+  // The input may hold a tag the user typed but did not confirm with Enter.
+  tagInput.value?.commitPending();
   error.value = "";
   errors.value = {};
   slugError.value = "";
@@ -108,7 +112,7 @@ function validate(): PostFrontmatter | undefined {
     slugError.value = "Slug must differ from a category name.";
   }
 
-  const tags = parseTags(form.tags);
+  const tags = parseTags(form.tags) ?? [];
   const lang = form.lang as PostLanguage;
   const validation = validateFrontmatter(
     {
@@ -117,7 +121,7 @@ function validate(): PostFrontmatter | undefined {
       date: form.date,
       lang,
       category: form.category as Category,
-      tags: tags ?? [],
+      tags,
       featured: form.featured,
       draft: form.draft,
     },
@@ -125,14 +129,8 @@ function validate(): PostFrontmatter | undefined {
   );
 
   if (!validation.ok) errors.value = validation.errors;
-  if (tags === undefined) {
-    errors.value = {
-      ...errors.value,
-      tags: "Tags must be comma-separated text values.",
-    };
-  }
 
-  if (slugError.value || !validation.ok || tags === undefined) {
+  if (slugError.value || !validation.ok) {
     error.value = "Fix the highlighted fields before creating the post.";
     return undefined;
   }
@@ -276,19 +274,17 @@ async function submit() {
         </small>
       </label>
 
-      <label class="admin-field">
-        <span>Tags</span>
-        <input
+      <div class="admin-tags-field">
+        <TagListInput
+          id="admin-creator-tags"
+          ref="tagInput"
           v-model="form.tags"
-          type="text"
-          placeholder="Astro, Markdown"
-          :class="{ invalid: errors.tags }"
+          :invalid="Boolean(errors.tags)"
         />
-        <small class="admin-field-help">Comma-separated.</small>
         <small v-if="errors.tags" class="admin-field-error">
           {{ errors.tags }}
         </small>
-      </label>
+      </div>
 
       <div class="admin-checks">
         <label>
@@ -411,6 +407,10 @@ async function submit() {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 14px;
+}
+.admin-tags-field {
+  display: grid;
+  gap: 5px;
 }
 .admin-field {
   display: grid;
