@@ -177,6 +177,8 @@ The admin authenticates through a GitHub App and a server session: no GitHub tok
 
 The editor can list English and Spanish posts (including drafts), edit frontmatter and the Markdown body, and show a preview. The preview renders `mermaid` fences the same way the public article does. **New post** creates a single file in the language you choose: enter the title, description, body and metadata, use **Generate from title** if you want the slug derived automatically, and create the post as a draft. To translate a post, create the same slug in the other language. Every save and creation commits directly to `master` and triggers the normal deploy workflow.
 
+Tags are edited as chips: press **Enter** to add the text in the input, use the `×` on a chip to remove it, and **Backspace** in an empty input removes the last one. Commas are part of a tag, not a separator.
+
 **Delete post** removes a post from the trash icon in the list or from the editor. The first click shows the exact file path (`src/content/posts/{lang}/{slug}.md`); the second one commits `cms: delete posts/{lang}/{slug}.md`. Only the file you confirm is deleted — a translation of the same slug in the other language stays untouched, and the content lives on in the Git history if you change your mind. If the post is already gone, the admin reports it instead of failing.
 
 If a post exists only in one language and you open its URL under the other language while signed in, the 404 page shows a button to create the missing version. The form opens prefilled with the original title, description, date, category, tags, featured flag and body, and always starts as a draft so you can translate it before publishing.
