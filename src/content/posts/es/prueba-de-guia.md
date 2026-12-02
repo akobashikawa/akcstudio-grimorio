@@ -8,6 +8,7 @@ category: guides
 tags:
   - test
   - dev
+  - ok
 featured: false
 draft: false
 ---
