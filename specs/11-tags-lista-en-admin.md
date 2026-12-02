@@ -1,6 +1,6 @@
 # SPEC 11 — Tags como lista en el editor de `/admin/`
 
-> **Status:** Approved
+> **Status:** Implemented
 > **Depends on:** SPEC 03, SPEC 10
 > **Date:** 2026-11-30
 > **Objective:** Reemplazar el input de tags separado por comas por una lista de chips que mantiene `string[]` de punta a punta.
