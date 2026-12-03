@@ -1,6 +1,6 @@
 # SPEC 15 — Proyectos, productos y servicios como contenido
 
-> **Status:** Approved
+> **Status:** Implemented
 > **Kind:** Feature
 > **Refactor:** —
 > **Depends on:** SPEC 10, SPEC 14
@@ -119,14 +119,14 @@ project: akcstudio-grimorio
 
 ```ts
 // src/lib/projects.ts
-getProjectEntries(lang)
-getProjects(lang)
-summarizeProject(entry)
-getProjectId(entry)
-getProjectLanguages(id)
-projectPath(lang, id)
-relatedPosts(posts, projectId)
-defaultProjectTemplate(kind)
+getProjectEntries(lang);
+getProjects(lang);
+summarizeProject(entry);
+getProjectId(entry);
+getProjectLanguages(id);
+projectPath(lang, id);
+relatedPosts(posts, projectId);
+defaultProjectTemplate(kind);
 ```
 
 ## Implementation plan
@@ -174,13 +174,13 @@ defaultProjectTemplate(kind)
 
 ## Risks
 
-| Risk                                                              | Mitigation                                                                                 |
-| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| Un slug `project` con typo deja el MOC vacío                      | El ejemplo enlaza `welcome`; una spec futura puede validar la referencia en `check-posts`. |
-| Una traducción de proyecto ausente rompe el cambio de idioma      | `getProjectLanguages` pasa los idiomas disponibles a `BaseLayout`; sin traducción vuelve a `/projects/`. |
-| El admin pierde `project` al guardar                              | `PostEditor` conserva `unknownFrontmatter`; se añade un test de regresión en `tests/admin.spec.ts`. |
-| El contenido de ejemplo `navidad-2026` parece contenido real      | Se documenta en el README como ejemplo reemplazable.                                       |
-| El índice y el detalle duplican estilos de cards                  | Aceptable en esta spec; extraer un componente compartido queda para una spec de presentación. |
+| Risk                                                         | Mitigation                                                                                               |
+| ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| Un slug `project` con typo deja el MOC vacío                 | El ejemplo enlaza `welcome`; una spec futura puede validar la referencia en `check-posts`.               |
+| Una traducción de proyecto ausente rompe el cambio de idioma | `getProjectLanguages` pasa los idiomas disponibles a `BaseLayout`; sin traducción vuelve a `/projects/`. |
+| El admin pierde `project` al guardar                         | `PostEditor` conserva `unknownFrontmatter`; se añade un test de regresión en `tests/admin.spec.ts`.      |
+| El contenido de ejemplo `navidad-2026` parece contenido real | Se documenta en el README como ejemplo reemplazable.                                                     |
+| El índice y el detalle duplican estilos de cards             | Aceptable en esta spec; extraer un componente compartido queda para una spec de presentación.            |
 
 ## What is **not** in this spec
 
