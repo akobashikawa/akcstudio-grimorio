@@ -964,6 +964,12 @@ const WELCOME_MD = [
   "",
 ].join("\n");
 
+const ES_WELCOME_PATH = `/repos/${OWNER}/${REPO}/contents/src/content/posts/es/bienvenido.md`;
+const ES_WELCOME_MD = WELCOME_MD.replace("lang: en", "lang: es").replace(
+  'title: "Welcome"',
+  'title: "Bienvenido"',
+);
+
 // WELCOME_MD is legacy admin style; this is what the canonical writer makes of
 // it, so saving it back without edits must be a no-op.
 const CANONICAL_WELCOME = (() => {
@@ -1092,6 +1098,83 @@ test("Editor keeps unknown frontmatter keys when saving", async ({ page }) => {
   const markdown = Buffer.from(puts[0].content, "base64").toString("utf8");
   expect(markdown).toContain("serie: x");
   expect(markdown).toMatch(/draft: false\nserie: x\n/);
+});
+
+test("Editor header links to the public post in its language", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("grimorio.admin", "1");
+  });
+  stubSession(page, SESSION_PAYLOAD);
+  await page.route("https://api.github.com/**", async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (request.method() === "OPTIONS") {
+      return route.fulfill({ status: 204, headers: CORS });
+    }
+    if (
+      url.pathname === `/repos/${OWNER}/${REPO}/contents/src/content/posts/en`
+    ) {
+      return route.fulfill(welcomeListing());
+    }
+    if (
+      url.pathname === `/repos/${OWNER}/${REPO}/contents/src/content/posts/es`
+    ) {
+      return route.fulfill(
+        jsonResponse([
+          {
+            type: "file",
+            name: "bienvenido.md",
+            path: "src/content/posts/es/bienvenido.md",
+            sha: "listing-sha-es",
+          },
+        ]),
+      );
+    }
+    if (url.pathname === WELCOME_PATH && request.method() === "GET") {
+      return route.fulfill(fileResponse(WELCOME_MD));
+    }
+    if (url.pathname === ES_WELCOME_PATH && request.method() === "GET") {
+      return route.fulfill(fileResponse(ES_WELCOME_MD));
+    }
+    return route.fulfill({ status: 404, headers: CORS, body: "{}" });
+  });
+  await page.goto("/admin/");
+  await expect(page.getByText("@tester")).toBeVisible();
+
+  await page
+    .getByRole("button", { name: /Welcome en\/welcome/ })
+    .first()
+    .click();
+  const englishLink = page.getByRole("link", { name: "en/welcome" });
+  await expect(englishLink).toHaveAttribute("href", "/posts/welcome/");
+  await expect(englishLink).toHaveAttribute("target", "_blank");
+
+  await page.getByRole("button", { name: "Back to posts" }).first().click();
+  await page
+    .getByRole("button", { name: /Bienvenido es\/bienvenido/ })
+    .first()
+    .click();
+  await expect(
+    page.getByRole("link", { name: "es/bienvenido" }),
+  ).toHaveAttribute("href", "/es/posts/bienvenido/");
+});
+
+test("Editor header does not link draft posts", async ({ page }) => {
+  await openListWithWelcomePost(
+    page,
+    WELCOME_MD.replace("draft: false", "draft: true"),
+  );
+  await page
+    .getByRole("button", { name: /Welcome en\/welcome/ })
+    .first()
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Edit post", exact: true }),
+  ).toBeVisible();
+  await expect(page.getByRole("link", { name: "en/welcome" })).toHaveCount(0);
+  await expect(page.getByText("en/welcome", { exact: true })).toBeVisible();
 });
 
 test("Saving without changes does not create a commit", async ({ page }) => {
