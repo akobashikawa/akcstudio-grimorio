@@ -7,7 +7,7 @@ lang: es
 category: notes
 tags:
   - markdown
-  - Writing
+  - writing
 featured: false
 draft: false
 ---
