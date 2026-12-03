@@ -1,22 +1,22 @@
 import { readFileSync } from "node:fs";
-import { expect, test } from "@playwright/test";
+import { expect, test } from "vitest";
 import {
   normalizeTag,
   parsePostSource,
   parseTags,
   serializePost,
   type PostFrontmatter,
-} from "../src/lib/frontmatter";
+} from "../../src/lib/frontmatter";
 import {
   isCanonicalSource,
   parseFrontmatterSource,
   serializePostSource,
-} from "../src/lib/frontmatter-format.js";
+} from "../../src/lib/frontmatter-format.js";
 
 // The only post whose last writer was Pages CMS (commit 0385d85). Its
 // frontmatter is the canonical output this codec has to reproduce.
 const pagesCmsPost = new URL(
-  "../src/content/posts/es/como-desplegar-pagescms-selfhosted-gratis-vercel-neon-github.md",
+  "../../src/content/posts/es/como-desplegar-pagescms-selfhosted-gratis-vercel-neon-github.md",
   import.meta.url,
 );
 
