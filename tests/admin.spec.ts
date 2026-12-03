@@ -1252,6 +1252,43 @@ test("Editor header does not link draft posts", async ({ page }) => {
   await expect(page.getByText("en/welcome", { exact: true })).toBeVisible();
 });
 
+test("Editor keeps the project reference when saving", async ({ page }) => {
+  const source = WELCOME_MD.replace(
+    "draft: false",
+    "project: akcstudio-grimorio\ndraft: false",
+  );
+  const puts: { content: string }[] = [];
+  await openListWithWelcomePost(page, source);
+
+  await page.route(`**${WELCOME_PATH}`, async (route) => {
+    const request = route.request();
+    if (request.method() === "PUT") {
+      puts.push(JSON.parse(request.postData() ?? "{}") as { content: string });
+      return route.fulfill(
+        jsonResponse({
+          content: { sha: "file-sha-2" },
+          commit: { sha: "commit-sha" },
+        }),
+      );
+    }
+    return route.fulfill(fileResponse(source));
+  });
+
+  await page.getByRole("button", { name: "Edit post en/welcome" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Edit post", exact: true }),
+  ).toBeVisible();
+  await page
+    .getByLabel("Body", { exact: true })
+    .fill("English body.\n\nExtra paragraph.\n");
+  await page.getByRole("button", { name: "Save changes" }).click();
+
+  await expect.poll(() => puts.length).toBe(1);
+  const markdown = Buffer.from(puts[0].content, "base64").toString("utf8");
+  expect(markdown).toContain("project: akcstudio-grimorio");
+  expect(markdown).toMatch(/draft: false\nproject: akcstudio-grimorio\n/);
+});
+
 test("Saving without changes does not create a commit", async ({ page }) => {
   const puts: string[] = [];
   await openListWithWelcomePost(page, CANONICAL_WELCOME);

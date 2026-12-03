@@ -9,6 +9,7 @@ tags:
   - blog
 featured: true
 draft: false
+project: akcstudio-grimorio
 ---
 This is a place where I gather notes I have published. Covering programming as well as various other topics such as science, stories, personal development, and tarot.
 

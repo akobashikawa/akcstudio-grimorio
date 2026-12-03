@@ -1,0 +1,41 @@
+---
+import { render } from "astro:content";
+import { defaultLanguage, languages, type Language } from "../../../i18n";
+import ProjectLayout from "../../../layouts/ProjectLayout.astro";
+import { getPosts, summarize } from "../../../lib/posts";
+import {
+  getProjectEntries,
+  getProjectId,
+  relatedPosts,
+  summarizeProject,
+} from "../../../lib/projects";
+
+export async function getStaticPaths() {
+  return (
+    await Promise.all(
+      languages.map(async (lang) =>
+        (await getProjectEntries(lang)).map((project) => ({
+          params: {
+            lang: lang === defaultLanguage ? undefined : lang,
+            slug: getProjectId(project),
+          },
+          props: { project, lang },
+        })),
+      ),
+    )
+  ).flat();
+}
+
+const { project, lang } = Astro.props as {
+  project: Awaited<ReturnType<typeof getProjectEntries>>[number];
+  lang: Language;
+};
+const summary = summarizeProject(project);
+const { Content } = await render(project);
+const posts = (await getPosts(lang)).map(summarize);
+const related = relatedPosts(posts, summary.id);
+---
+
+<ProjectLayout project={summary} posts={related} lang={lang}>
+  <Content />
+</ProjectLayout>

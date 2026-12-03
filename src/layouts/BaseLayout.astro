@@ -6,6 +6,7 @@ import {
   localizePath,
   stripLanguage,
   useTranslations,
+  type Language,
 } from "../i18n";
 import { getSiteInfo, getPersonalInfo } from "../config";
 import { getShareImage } from "../lib/avatar";
@@ -36,6 +37,10 @@ interface Props {
   article?: ArticleInfo;
   pageType?: "WebPage" | "CollectionPage" | "ProfilePage";
   noindex?: boolean;
+  /** Languages that exist for this page. Defaults to every language. */
+  availableLanguages?: Language[];
+  /** Path used when the other language has no page. Defaults to `/posts/`. */
+  fallbackLanguagePath?: string;
 }
 const lang = getLanguageFromPath(Astro.url.pathname);
 const t = useTranslations(lang);
@@ -49,17 +54,19 @@ const {
   article,
   pageType = "WebPage",
   noindex = false,
+  availableLanguages: availableLanguagesProp,
+  fallbackLanguagePath = "/posts/",
 } = Astro.props;
 const posts = (await getPosts(lang)).map(summarize);
 // On a post page, only languages with a published translation exist.
 const availableLanguages = article
   ? await getPostLanguages(article.id)
-  : languages;
+  : (availableLanguagesProp ?? languages);
 const otherLanguage = languages.find((language) => language !== lang)!;
 // Without a translation, the switch goes to that language's post listing.
 const otherLanguageUrl = availableLanguages.includes(otherLanguage)
   ? localizePath(otherLanguage, basePath)
-  : localizePath(otherLanguage, "/posts/");
+  : localizePath(otherLanguage, fallbackLanguagePath);
 const pageTitle = title
   ? `${title} · ${siteInfo.title}`
   : `${siteInfo.title} · ${siteInfo.titleSuffix}`;

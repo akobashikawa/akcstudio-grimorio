@@ -1,0 +1,152 @@
+---
+import { getLanguage, languagePaths, useTranslations } from "../../../i18n";
+import BlogLayout from "../../../layouts/BlogLayout.astro";
+import {
+  projectKindIcons,
+  projectKindLabelKeys,
+  projectStatusLabelKeys,
+} from "../../../data/project-options";
+import { getProjects, projectPath } from "../../../lib/projects";
+export const getStaticPaths = languagePaths;
+const lang = getLanguage(Astro.params.lang);
+const t = useTranslations(lang);
+const projects = await getProjects(lang);
+---
+
+<BlogLayout
+  title={t("projects.heading")}
+  description={t("meta.projectsDescription")}
+  heroTitle={t("projects.heroTitle")}
+>
+  <section class="card page-card">
+    <div class="page-heading">
+      <span class="eyebrow">{t("projects.eyebrow")}</span>
+      <h2>{t("projects.heading")}</h2>
+      <p>{t("projects.description")}</p>
+    </div>
+    {projects.length === 0 ? (
+      <p class="project-empty">{t("projects.empty")}</p>
+    ) : (
+      <div class="project-grid">
+        {projects.map((project) => (
+          <a class="project-card" href={projectPath(lang, project.id)}>
+            <span class="project-icon" aria-hidden="true">
+              <span class={project.icon ?? projectKindIcons[project.kind]} />
+            </span>
+            <span class="project-badges">
+              <span class="project-kind">
+                {t(projectKindLabelKeys[project.kind])}
+              </span>
+              <span class="project-status">
+                {t(projectStatusLabelKeys[project.status])}
+              </span>
+            </span>
+            <h3>{project.title}</h3>
+            <p>{project.description}</p>
+            {project.tech.length > 0 && (
+              <ul class="project-tech" aria-hidden="true">
+                {project.tech.map((item) => (
+                  <li>{item}</li>
+                ))}
+              </ul>
+            )}
+            <span class="project-meta">
+              <span class="icon-[lucide--arrow-right]" aria-hidden="true" />
+            </span>
+          </a>
+        ))}
+      </div>
+    )}
+  </section>
+</BlogLayout>
+
+<style>
+  .project-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+  }
+  .project-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    padding: 20px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--card);
+  }
+  .project-card:hover {
+    border-color: var(--accent);
+  }
+  .project-icon {
+    display: block;
+    font-size: 26px;
+    color: var(--accent);
+    margin-bottom: 12px;
+  }
+  .project-badges {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 10px;
+  }
+  .project-kind,
+  .project-status {
+    padding: 2px 8px;
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    color: var(--muted);
+    font-size: 11px;
+    line-height: 1.5;
+  }
+  .project-kind {
+    border-color: transparent;
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+  .project-card h3 {
+    font-size: 17px;
+    font-weight: 600;
+    margin: 0;
+  }
+  .project-card p {
+    color: var(--muted);
+    font-size: 15px;
+    line-height: 1.55;
+    margin: 6px 0 14px;
+  }
+  .project-tech {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    list-style: none;
+    margin: 0 0 14px;
+    padding: 0;
+  }
+  .project-tech li {
+    font-size: 12px;
+    color: var(--muted);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    padding: 2px 8px;
+  }
+  .project-meta {
+    margin-top: auto;
+    color: var(--accent);
+    font-size: 13px;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+  }
+  .project-empty {
+    margin: 0;
+    color: var(--muted);
+    font-size: 14px;
+  }
+  @media (max-width: 560px) {
+    .project-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
