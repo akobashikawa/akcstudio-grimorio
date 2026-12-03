@@ -8,7 +8,12 @@ import {
   type PostFrontmatter,
   type PostLanguage,
 } from "./frontmatter";
-import { summarizeTags, transformTags, type TagChange, type TagUsage } from "./tags";
+import {
+  summarizeTags,
+  transformTags,
+  type TagChange,
+  type TagUsage,
+} from "./tags";
 
 const API_BASE = "https://api.github.com";
 const CONTENT_ROOT = "src/content/posts";
@@ -27,9 +32,7 @@ export class GithubApiError extends Error {
 
 /** The branch moved after the tag catalog was read, so nothing was written. */
 export class TagRefConflictError extends Error {
-  constructor(
-    message = "The repository changed while preparing this change.",
-  ) {
+  constructor(message = "The repository changed while preparing this change.") {
     super(message);
     this.name = "TagRefConflictError";
   }
@@ -490,10 +493,14 @@ export async function commitTagChange(
   );
 
   try {
-    await githubJson<GitRefResponse>(`${repo}/git/refs/heads/${branch}`, token, {
-      method: "PATCH",
-      body: JSON.stringify({ sha: commit.sha, force: false }),
-    });
+    await githubJson<GitRefResponse>(
+      `${repo}/git/refs/heads/${branch}`,
+      token,
+      {
+        method: "PATCH",
+        body: JSON.stringify({ sha: commit.sha, force: false }),
+      },
+    );
   } catch (error) {
     // 422 means the ref moved between the pre-check and the PATCH.
     if (error instanceof GithubApiError && error.status === 422) {

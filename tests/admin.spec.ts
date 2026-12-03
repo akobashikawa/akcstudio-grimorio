@@ -135,6 +135,11 @@ type TagApiCalls = {
   commits: Array<{ message?: string; tree?: string; parents?: string[] }>;
   patches: Array<{ sha?: string; force?: boolean }>;
   headSha: () => string;
+  actionsCalls: () => number;
+  deployHeads: () => string[];
+  postCommitRefReads: () => number;
+  setRefStatus: (status: number) => void;
+  setPatchStatus: (status: number) => void;
 };
 
 const stubTagApi = (
@@ -142,11 +147,26 @@ const stubTagApi = (
   fixtures: TagFixture[] = TAG_FIXTURES,
 ): TagApiCalls => {
   let headSha = "head-sha";
+  let refStatus = 200;
+  let patchStatus = 200;
+  let actionsCalls = 0;
+  let commitDone = false;
+  let postCommitRefReads = 0;
+  const deployHeads: string[] = [];
   const calls: TagApiCalls = {
     trees: [],
     commits: [],
     patches: [],
     headSha: () => headSha,
+    actionsCalls: () => actionsCalls,
+    deployHeads: () => deployHeads,
+    postCommitRefReads: () => postCommitRefReads,
+    setRefStatus: (status) => {
+      refStatus = status;
+    },
+    setPatchStatus: (status) => {
+      patchStatus = status;
+    },
   };
   const repo = `/repos/${OWNER}/${REPO}`;
 
@@ -157,6 +177,12 @@ const stubTagApi = (
       return route.fulfill({ status: 204, headers: CORS });
     }
     if (url.pathname === `${repo}/git/ref/heads/master`) {
+      if (commitDone) postCommitRefReads += 1;
+      if (refStatus !== 200) {
+        return route.fulfill(
+          jsonResponse({ message: "Bad ref" }, {}, refStatus),
+        );
+      }
       return route.fulfill(jsonResponse({ object: { sha: headSha } }));
     }
     if (
@@ -173,10 +199,7 @@ const stubTagApi = (
       );
       return route.fulfill(jsonResponse({ sha: "new-tree-sha" }, {}, 201));
     }
-    if (
-      request.method() === "POST" &&
-      url.pathname === `${repo}/git/commits`
-    ) {
+    if (request.method() === "POST" && url.pathname === `${repo}/git/commits`) {
       calls.commits.push(
         JSON.parse(request.postData() ?? "{}") as TagApiCalls["commits"][0],
       );
@@ -190,13 +213,23 @@ const stubTagApi = (
         sha?: string;
       };
       calls.patches.push(body);
+      if (patchStatus !== 200) {
+        return route.fulfill(
+          jsonResponse(
+            { message: "Update is not a fast forward" },
+            {},
+            patchStatus,
+          ),
+        );
+      }
       headSha = body.sha ?? "new-commit-sha";
+      commitDone = true;
       return route.fulfill(jsonResponse({ object: { sha: headSha } }));
     }
     if (url.pathname === `${repo}/actions/runs`) {
-      return route.fulfill(
-        jsonResponse({ total_count: 0, workflow_runs: [] }),
-      );
+      actionsCalls += 1;
+      deployHeads.push(url.searchParams.get("head_sha") ?? "");
+      return route.fulfill(jsonResponse({ total_count: 0, workflow_runs: [] }));
     }
     for (const lang of ["en", "es"] as const) {
       if (url.pathname === `${repo}/contents/src/content/posts/${lang}`) {
@@ -361,15 +394,28 @@ test("Tags view lists every tag with per-language counts", async ({ page }) => {
 test("Renaming a tag creates a single atomic commit", async ({ page }) => {
   const calls = await openTagsView(page, RENAME_FIXTURES);
 
-  await page.getByRole("button", { name: "Rename tag Astro", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Rename tag Astro", exact: true })
+    .click();
   const input = page.getByLabel("New name for tag Astro", { exact: true });
   await expect(input).toBeFocused();
   await expect(input).toHaveValue("Astro");
   await expect(page.getByRole("button", { name: "Save" })).toBeDisabled();
 
-  await input.fill("AstroJS");
+  await input.fill("");
+  await expect(page.getByRole("button", { name: "Save" })).toBeDisabled();
+  await input.press("Escape");
+  await expect(input).toBeHidden();
+
+  await page
+    .getByRole("button", { name: "Rename tag Astro", exact: true })
+    .click();
+  const renamedInput = page.getByLabel("New name for tag Astro", {
+    exact: true,
+  });
+  await renamedInput.fill("AstroJS");
   await expect(page.getByRole("button", { name: "Save" })).toBeEnabled();
-  await input.press("Enter");
+  await renamedInput.press("Enter");
 
   const preview = page.getByRole("region", { name: "Tag change preview" });
   await expect(preview).toContainText('Rename tag "Astro"');
@@ -378,6 +424,21 @@ test("Renaming a tag creates a single atomic commit", async ({ page }) => {
   await expect(preview).toContainText("src/content/posts/en/draft.md");
   await expect(preview).toContainText("src/content/posts/es/astro.md");
   await expect(preview.getByRole("listitem")).toHaveCount(3);
+
+  await preview.getByRole("button", { name: "Cancel" }).click();
+  await expect(preview).toBeHidden();
+  expect(calls.trees).toHaveLength(0);
+
+  await page
+    .getByRole("button", { name: "Rename tag Astro", exact: true })
+    .click();
+  await page
+    .getByLabel("New name for tag Astro", { exact: true })
+    .fill("AstroJS");
+  await page
+    .getByLabel("New name for tag Astro", { exact: true })
+    .press("Enter");
+  await expect(preview).toBeVisible();
 
   await page.getByRole("button", { name: "Confirm rename" }).click();
 
@@ -424,6 +485,10 @@ test("Renaming a tag creates a single atomic commit", async ({ page }) => {
     force: false,
   });
   expect(calls.headSha()).toBe("new-commit-sha");
+  await expect.poll(() => calls.postCommitRefReads()).toBeGreaterThanOrEqual(1);
+  await expect
+    .poll(() => calls.deployHeads().includes("new-commit-sha"))
+    .toBe(true);
 });
 
 test("Renaming to an existing tag merges and deduplicates", async ({
@@ -431,7 +496,9 @@ test("Renaming to an existing tag merges and deduplicates", async ({
 }) => {
   const calls = await openTagsView(page, RENAME_FIXTURES);
 
-  await page.getByRole("button", { name: "Rename tag astro", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Rename tag astro", exact: true })
+    .click();
   const input = page.getByLabel("New name for tag astro", { exact: true });
   await input.fill("Astro");
   await input.press("Enter");
@@ -468,6 +535,135 @@ test("Renaming to an existing tag merges and deduplicates", async ({
   ).toEqual(["Astro"]);
 
   expect(calls.commits[0].message).toBe("cms: rename tag astro to Astro");
+});
+
+test("Deleting a tag removes it from every post and writes tags: []", async ({
+  page,
+}) => {
+  const calls = await openTagsView(page, RENAME_FIXTURES);
+
+  await page
+    .getByRole("button", { name: "Delete tag Astro", exact: true })
+    .click();
+
+  const preview = page.getByRole("region", { name: "Tag change preview" });
+  await expect(preview).toContainText('Delete tag "Astro"');
+  await expect(preview).toContainText("This will update 3 posts:");
+  await expect(preview.getByRole("listitem")).toHaveCount(3);
+
+  await page.getByRole("button", { name: "Confirm delete" }).click();
+
+  await expect(page.locator(".admin-success")).toHaveText(
+    'Deleted "Astro" from 3 posts.',
+  );
+  expect(calls.trees).toHaveLength(1);
+  expect(calls.commits).toHaveLength(1);
+  expect(calls.patches).toHaveLength(1);
+
+  const tree = calls.trees[0];
+  expect(tree.tree.map((entry) => entry.path).sort()).toEqual([
+    "src/content/posts/en/astro.md",
+    "src/content/posts/en/draft.md",
+    "src/content/posts/es/astro.md",
+  ]);
+  expect(tree.tree.some((entry) => entry.path.endsWith("other.md"))).toBe(
+    false,
+  );
+
+  const contents = new Map(
+    tree.tree.map((entry) => [entry.path, entry.content]),
+  );
+  expect(
+    parsePostSource(contents.get("src/content/posts/en/astro.md") ?? "", "en")
+      .frontmatter.tags,
+  ).toEqual(["test"]);
+  expect(
+    parsePostSource(contents.get("src/content/posts/es/astro.md") ?? "", "es")
+      .frontmatter.tags,
+  ).toEqual(["astro"]);
+  const emptyTags = contents.get("src/content/posts/en/draft.md") ?? "";
+  expect(emptyTags).toContain("tags: []");
+  expect(parsePostSource(emptyTags, "en").frontmatter.tags).toEqual([]);
+
+  expect(calls.commits[0].message).toBe("cms: delete tag Astro");
+});
+
+test("A ref that moved during the write publishes nothing and asks to refresh", async ({
+  page,
+}) => {
+  const calls = await openTagsView(page, RENAME_FIXTURES);
+
+  await page
+    .getByRole("button", { name: "Delete tag Astro", exact: true })
+    .click();
+  calls.setPatchStatus(422);
+  await page.getByRole("button", { name: "Confirm delete" }).click();
+
+  await expect(page.getByRole("alert")).toHaveText(
+    "The repository changed while preparing this change. Nothing was published. Refresh the tags and try again.",
+  );
+  await expect(page.locator(".admin-success")).toBeHidden();
+  expect(calls.headSha()).toBe("head-sha");
+  expect(calls.patches).toHaveLength(1);
+  expect(calls.actionsCalls()).toBe(0);
+  await expect(
+    page.getByRole("heading", { name: "Tags", exact: true }),
+  ).toBeVisible();
+});
+
+test("An expired session returns to the login", async ({ page }) => {
+  const calls = await openTagsView(page, RENAME_FIXTURES);
+
+  await page
+    .getByRole("button", { name: "Delete tag Astro", exact: true })
+    .click();
+  calls.setRefStatus(401);
+  await page.getByRole("button", { name: "Confirm delete" }).click();
+
+  await expect(
+    page.getByRole("heading", { name: "Connect with GitHub", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Your GitHub session expired. Connect again."),
+  ).toBeVisible();
+  expect(calls.trees).toHaveLength(0);
+  expect(calls.commits).toHaveLength(0);
+  expect(calls.actionsCalls()).toBe(0);
+});
+
+test("A 403 shows the permissions error", async ({ page }) => {
+  const calls = await openTagsView(page, RENAME_FIXTURES);
+
+  await page
+    .getByRole("button", { name: "Delete tag Astro", exact: true })
+    .click();
+  calls.setPatchStatus(403);
+  await page.getByRole("button", { name: "Confirm delete" }).click();
+
+  const alert = page.getByRole("alert");
+  await expect(alert).toContainText("GitHub denied access");
+  await expect(alert).toContainText("Contents: Read and write");
+  await expect(page.locator(".admin-success")).toBeHidden();
+  expect(calls.headSha()).toBe("head-sha");
+  expect(calls.actionsCalls()).toBe(0);
+});
+
+test("The tags table scrolls inside its container at 375 px", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  await openTagsView(page, RENAME_FIXTURES);
+
+  const overflow = await page.evaluate(() => ({
+    page: document.documentElement.scrollWidth,
+    viewport: window.innerWidth,
+  }));
+  expect(overflow.page).toBeLessThanOrEqual(overflow.viewport);
+  expect(
+    await page
+      .getByRole("region", { name: "Tags table" })
+      .evaluate((element) => element.scrollWidth > element.clientWidth),
+  ).toBe(true);
 });
 
 test("New post creates one file in the chosen language", async ({ page }) => {

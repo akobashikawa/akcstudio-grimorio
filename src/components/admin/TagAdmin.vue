@@ -225,10 +225,7 @@ const mergeNotice = computed(() => {
         <h3>{{ changeLabel }}</h3>
         <p>This will update {{ affectedPosts.length }} posts:</p>
         <ul class="admin-tag-paths">
-          <li
-            v-for="post in affectedPosts"
-            :key="`${post.lang}/${post.slug}`"
-          >
+          <li v-for="post in affectedPosts" :key="`${post.lang}/${post.slug}`">
             {{ postPath(post.lang, post.slug) }}
           </li>
         </ul>
