@@ -60,7 +60,8 @@ src/
 ├─ assets/            Logo/avatar (and optional per-post banner overrides)
 ├─ components/        Vue islands + Astro layout pieces
 ├─ content/posts/     Your posts, as es/ and en/ Markdown
-├─ data/              Category and projects data
+├─ content/projects/  Project, product and service hubs (MOCs)
+├─ data/              Category and project option helpers
 ├─ i18n/              UI strings (es.json, en.json) + language config
 ├─ layouts/           Base and blog layouts
 ├─ lib/               Image generation, post helpers
@@ -71,28 +72,28 @@ public/               Favicons, fonts, static SVGs
 
 ## Content types
 
-The site has two content sources, each with its own format and publishing flow:
+The site has two Markdown collections, each with its own schema and publishing flow:
 
-| Type         | Format                 | Where                                            | Publishing flow                                                                                                                             |
-| ------------ | ---------------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Posts**    | Markdown collection    | `src/content/posts/en/`, `src/content/posts/es/` | Scaffold with `pnpm new-post`, create from `/admin/` or Pages CMS, edit the frontmatter and body, set `draft: false`, then build and deploy |
-| **Projects** | Typed TypeScript array | `src/data/projects.ts`                           | Add or edit an object in `getProjects()`, then build and deploy                                                                             |
+| Type         | Format              | Where                                                  | Publishing flow                                                                                                                             |
+| ------------ | ------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Posts**    | Markdown collection | `src/content/posts/en/`, `src/content/posts/es/`       | Scaffold with `pnpm new-post`, create from `/admin/` or Pages CMS, edit the frontmatter and body, set `draft: false`, then build and deploy |
+| **Projects** | Markdown collection | `src/content/projects/en/`, `src/content/projects/es/` | Create or edit from Pages CMS, set `kind` (`project`, `product` or `service`), set `draft: false`, then build and deploy                    |
 
-Only posts go through Astro's content collections and schema validation. Projects are a plain data module, so they have no drafts or dates. Everything else (site name, navigation, UI copy, theme colors) is configuration rather than content; see [Make it yours](#make-it-yours).
+Both collections go through Astro's content collections and schema validation. An article can point to one project with the optional `project` slug, and the project page lists the posts that reference it as a Map of Content. Everything else (site name, navigation, UI copy, theme colors) is configuration rather than content; see [Make it yours](#make-it-yours).
 
 ## Make it yours
 
 Everything you'll normally touch lives in a handful of files:
 
-| What                          | Where                                              |
-| ----------------------------- | -------------------------------------------------- |
-| Site name, author, nav, links | `src/site.config.json`                             |
-| All interface text            | `src/i18n/es.json`, `src/i18n/en.json`             |
-| Avatar and logo               | `src/assets/akcstudio-logo.png`                    |
-| Theme colors                  | `src/styles/global.css` (`:root` and `:root.dark`) |
-| Posts                         | `src/content/posts/es/`, `src/content/posts/en/`   |
-| Projects page                 | `src/data/projects.ts`                             |
-| Production domain             | `SITE_URL` in `.env` (see `.env.example`)          |
+| What                          | Where                                                  |
+| ----------------------------- | ------------------------------------------------------ |
+| Site name, author, nav, links | `src/site.config.json`                                 |
+| All interface text            | `src/i18n/es.json`, `src/i18n/en.json`                 |
+| Avatar and logo               | `src/assets/akcstudio-logo.png`                        |
+| Theme colors                  | `src/styles/global.css` (`:root` and `:root.dark`)     |
+| Posts                         | `src/content/posts/es/`, `src/content/posts/en/`       |
+| Projects                      | `src/content/projects/es/`, `src/content/projects/en/` |
+| Production domain             | `SITE_URL` in `.env` (see `.env.example`)              |
 
 After cloning, delete the example posts in `src/content/posts/` and the favicons in `public/` you want to replace, then set your domain so the canonical URLs, feeds, sitemap, and social images point at the right place.
 
@@ -206,30 +207,39 @@ If the admin reports **GitHub denied access**, the session is valid but cannot w
 
 > The previous flow used a fine-grained personal access token (`AKC Studio Grimorio admin`) pasted into the browser and stored in `localStorage`. That flow is gone; revoke any token you created for it.
 
-### Adding a project
+### Adding a project, product or service
 
-Projects are listed from a typed array in `src/data/projects.ts`; there is no Markdown file or CMS. Add an object to the array returned by `getProjects()`:
+Create `src/content/projects/<lang>/<slug>.md`. The index is served at `/projects/` and `/es/projects/`; each card opens `/<lang>/projects/<slug>/`, a Map of Content that lists the published posts whose `project` frontmatter matches that slug.
 
-```ts
-{
-  name: "My project",
-  description: es
-    ? "Qué hace y por qué es interesante."
-    : "What it does and why it is interesting.",
-  url: "https://github.com/you/my-project",
-  icon: "icon-[lucide--code-2]",
-  tech: ["Astro", "Cloudflare"],
-  status: es ? "En producción" : "Live",
-}
+```yaml
+---
+title: My project
+description: What it does and why it is interesting.
+date: 2026-11-22
+lang: en
+kind: project # project | product | service
+status: active # idea | active | paused | shipped | archived
+template: moc # optional: moc | landing
+url: https://example.com
+repo: https://github.com/you/my-project
+icon: icon-[lucide--code-2]
+tech:
+  - Astro
+  - Cloudflare
+tags:
+  - astro
+featured: false
+draft: false
+---
 ```
 
-- `description` and `status` carry one value per language, picked with the `es` flag.
-- `url` opens in a new tab, so it works for repositories, demos, or store listings.
-- `icon` is an Iconify class; the `lucide` and `simple-icons` sets are installed.
-- `tech` renders as small pills under the description.
-- The order in the array is the order of the cards (two columns on desktop, one on mobile).
-- The page is served at `/projects/` and `/es/projects/`. Its copy lives in the `projects.*` keys of `src/i18n/*.json`, and the navigation entry in `src/site.config.json`.
-- There is no draft flag or date: a project shows up on the next build.
+- `kind` says what it is; `template` says how it looks. Projects default to `moc`, products and services to `landing`.
+- `url` and `repo` open in a new tab. `icon` is optional; without it the card uses the icon for its `kind`.
+- `tech` renders as small pills, and `tags` link to the public tag filter.
+- `order` is optional and sorts the index before the date (lower numbers first).
+- Only entries with `draft: false` are built. The page copy lives in the `projects.*` keys of `src/i18n/*.json`, and the navigation entry in `src/site.config.json`.
+- The custom `/admin/` is article-only. Edit projects from Pages CMS or directly in Markdown.
+- The current entries are examples. Replace them with your own projects.
 
 ### Publishing content
 
@@ -239,7 +249,7 @@ Both content types are baked in at build time, so publishing means building and 
 2. `pnpm check` (also part of `pnpm build`) to validate types, frontmatter, and `lang`.
 3. Commit and push to `master` for the deploy workflow, or run `pnpm run deploy` locally.
 
-Only posts with `draft: false` are included in the build; projects have no draft state and ship on the next build.
+Only entries with `draft: false` are included in the build, in both collections.
 
 ### Renaming categories
 

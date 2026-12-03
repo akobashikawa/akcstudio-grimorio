@@ -6,7 +6,9 @@ import { languages, useTranslations } from "../src/i18n";
 test("index links each published project to its MOC", async ({ page }) => {
   for (const lang of languages) {
     await page.goto(`/${lang === "en" ? "" : `${lang}/`}projects/`);
-    const card = page.locator(".project-card");
+    const card = page.locator(".project-card", {
+      hasText: "AKC Studio - Grimorio",
+    });
     await expect(card).toHaveCount(1);
     await expect(card).toHaveAttribute(
       "href",
@@ -45,4 +47,27 @@ test("project MOC lists the posts linked to it", async ({ page }) => {
   await switchToSpanish.click();
   await expect(page).toHaveURL(/\/es\/projects\/akcstudio-grimorio\//);
   await expect(page.locator("html")).toHaveAttribute("lang", "es");
+});
+
+// Step 3: products and services default to the landing template, and drafts
+// are neither listed nor built.
+test("product uses the landing template and drafts stay hidden", async ({
+  page,
+}) => {
+  const t = useTranslations("en");
+  await page.goto("/projects/");
+  await expect(
+    page.locator(".project-card", { hasText: "Christmas 2026" }),
+  ).toBeVisible();
+
+  await page.goto("/projects/navidad-2026/");
+  await expect(page.locator(".project-page")).toHaveClass(/template-landing/);
+  await expect(
+    page
+      .locator(".project-hero")
+      .getByRole("link", { name: t("projects.visit") }),
+  ).toBeVisible();
+
+  const draft = await page.goto("/projects/draft-example/");
+  expect(draft?.status()).toBe(404);
 });

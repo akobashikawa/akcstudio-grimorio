@@ -16,8 +16,8 @@ const cmsPost = posts.find(
     "como-desplegar-pagescms-selfhosted-gratis-vercel-neon-github",
 )!;
 // Fixed pages that the sitemap lists for each language: home, about, posts,
-// and projects. Post pages are added on top of these.
-const SITEMAP_PAGES_PER_LANGUAGE = 4;
+// projects, and the two project MOCs. Post pages are added on top of these.
+const SITEMAP_PAGES_PER_LANGUAGE = 6;
 
 // srgb triplet from "#hex", "rgb(...)" or "color(srgb ...)" computed values.
 function srgbChannels(value: string): number[] {

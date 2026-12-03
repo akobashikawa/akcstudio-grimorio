@@ -34,7 +34,7 @@ const availableLanguages = await getProjectLanguages(project.id);
   availableLanguages={availableLanguages}
   fallbackLanguagePath="/projects/"
 >
-  <div class="shell project-page template-moc">
+  <div class:list={["shell", "project-page", `template-${project.template}`]}>
     <a class="text-link project-back" href={projectsPath}>
       <span class="icon-[lucide--arrow-left]" aria-hidden="true"></span>
       {t("projects.back")}
@@ -230,6 +230,13 @@ const availableLanguages = await getProjectLanguages(project.id);
     padding: 18px;
     color: var(--muted);
     font-size: 14px;
+  }
+  .template-landing .project-hero {
+    text-align: center;
+  }
+  .template-landing .project-actions,
+  .template-landing .project-meta {
+    justify-content: center;
   }
   @media (max-width: 720px) {
     .project-post-grid {
