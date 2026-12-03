@@ -7,7 +7,7 @@ updated: 2026-11-28
 lang: en
 category: notes
 tags:
-  - Markdown
+  - markdown
   - Writing
 featured: false
 draft: false

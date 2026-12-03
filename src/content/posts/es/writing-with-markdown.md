@@ -6,9 +6,10 @@ date: 2026-01-20
 lang: es
 category: notes
 tags:
-  - Markdown
+  - markdown
   - Writing
 featured: false
+draft: false
 ---
 Este artículo es una chuleta viva: muestra cómo se ve cada elemento de Markdown en la plantilla. Úsalo como referencia mientras escribes y bórralo cuando ya no lo necesites.
 
