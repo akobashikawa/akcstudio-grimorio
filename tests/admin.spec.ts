@@ -1151,10 +1151,7 @@ test("Editor header links to the public post in its language", async ({
   await expect(englishLink).toHaveAttribute("href", "/posts/welcome/");
   await expect(englishLink).toHaveAttribute("target", "_blank");
 
-  await page
-    .getByRole("button", { name: "Back to posts" })
-    .first()
-    .click();
+  await page.getByRole("button", { name: "Back to posts" }).first().click();
   await page
     .getByRole("button", { name: /Bienvenido es\/bienvenido/ })
     .first()
