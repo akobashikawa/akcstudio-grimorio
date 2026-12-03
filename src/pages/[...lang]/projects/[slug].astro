@@ -1,0 +1,37 @@
+---
+import { render } from "astro:content";
+import { defaultLanguage, languages, type Language } from "../../../i18n";
+import ProjectLayout from "../../../layouts/ProjectLayout.astro";
+import {
+  getProjectEntries,
+  getProjectId,
+  summarizeProject,
+} from "../../../lib/projects";
+
+export async function getStaticPaths() {
+  return (
+    await Promise.all(
+      languages.map(async (lang) =>
+        (await getProjectEntries(lang)).map((project) => ({
+          params: {
+            lang: lang === defaultLanguage ? undefined : lang,
+            slug: getProjectId(project),
+          },
+          props: { project, lang },
+        })),
+      ),
+    )
+  ).flat();
+}
+
+const { project, lang } = Astro.props as {
+  project: Awaited<ReturnType<typeof getProjectEntries>>[number];
+  lang: Language;
+};
+const summary = summarizeProject(project);
+const { Content } = await render(project);
+---
+
+<ProjectLayout project={summary} lang={lang}>
+  <Content />
+</ProjectLayout>

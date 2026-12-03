@@ -140,3 +140,192 @@ content:
             options:
               format: markdown
               switcher: true
+
+  - name: projects
+    label: Projects
+    type: group
+    items:
+      - name: projects-en
+        label: English
+        type: collection
+        path: src/content/projects/en
+        format: yaml-frontmatter
+        filename:
+          template: "{primary}.md"
+          field: create
+        view:
+          fields: [date, title, kind, status, draft, featured]
+          primary: title
+          sort: [order, date, title]
+          search: [title, description, tags]
+          default:
+            sort: order
+            order: asc
+        fields:
+          - name: title
+            type: string
+            required: true
+            options:
+              maxlength: 120
+          - name: description
+            type: text
+            required: true
+            options:
+              maxlength: 300
+          - name: date
+            type: date
+            required: true
+            options:
+              format: yyyy-MM-dd
+          - name: updated
+            type: date
+            default: ""
+            options:
+              format: yyyy-MM-dd
+          - name: lang
+            type: string
+            hidden: true
+            default: en
+          - name: kind
+            type: select
+            required: true
+            default: project
+            options:
+              values: [project, product, service]
+          - name: status
+            type: select
+            required: true
+            default: active
+            options:
+              values: [idea, active, paused, shipped, archived]
+          - name: template
+            type: select
+            required: false
+            options:
+              values: [moc, landing]
+          - name: url
+            type: string
+            required: false
+            default: ""
+          - name: repo
+            type: string
+            required: false
+            default: ""
+          - name: icon
+            type: string
+            required: false
+            default: ""
+          - name: tech
+            type: string
+            list: true
+            default: []
+          - name: tags
+            type: string
+            list: true
+            default: []
+          - name: featured
+            type: boolean
+            default: false
+          - name: draft
+            type: boolean
+            default: false
+          - name: order
+            type: number
+            default: 0
+          - name: body
+            type: rich-text
+            options:
+              format: markdown
+              switcher: true
+      - name: projects-es
+        label: Español
+        type: collection
+        path: src/content/projects/es
+        format: yaml-frontmatter
+        filename:
+          template: "{primary}.md"
+          field: create
+        view:
+          fields: [date, title, kind, status, draft, featured]
+          primary: title
+          sort: [order, date, title]
+          search: [title, description, tags]
+          default:
+            sort: order
+            order: asc
+        fields:
+          - name: title
+            type: string
+            required: true
+            options:
+              maxlength: 120
+          - name: description
+            type: text
+            required: true
+            options:
+              maxlength: 300
+          - name: date
+            type: date
+            required: true
+            options:
+              format: yyyy-MM-dd
+          - name: updated
+            type: date
+            default: ""
+            options:
+              format: yyyy-MM-dd
+          - name: lang
+            type: string
+            hidden: true
+            default: es
+          - name: kind
+            type: select
+            required: true
+            default: project
+            options:
+              values: [project, product, service]
+          - name: status
+            type: select
+            required: true
+            default: active
+            options:
+              values: [idea, active, paused, shipped, archived]
+          - name: template
+            type: select
+            required: false
+            options:
+              values: [moc, landing]
+          - name: url
+            type: string
+            required: false
+            default: ""
+          - name: repo
+            type: string
+            required: false
+            default: ""
+          - name: icon
+            type: string
+            required: false
+            default: ""
+          - name: tech
+            type: string
+            list: true
+            default: []
+          - name: tags
+            type: string
+            list: true
+            default: []
+          - name: featured
+            type: boolean
+            default: false
+          - name: draft
+            type: boolean
+            default: false
+          - name: order
+            type: number
+            default: 0
+          - name: body
+            type: rich-text
+            options:
+              format: markdown
+              switcher: true

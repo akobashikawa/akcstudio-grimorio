@@ -127,5 +127,17 @@
   "projects.eyebrow": "Code",
   "projects.heading": "Projects",
   "projects.description": "Things I've made and share: projects, experiments, and templates.",
+  "projects.kind.project": "Project",
+  "projects.status.active": "Active",
+  "projects.kind.product": "Product",
+  "projects.kind.service": "Service",
+  "projects.status.idea": "Idea",
+  "projects.status.paused": "Paused",
+  "projects.status.shipped": "Shipped",
+  "projects.status.archived": "Archived",
+  "projects.visit": "Visit",
+  "projects.repo": "Repository",
+  "projects.back": "Back to projects",
+  "projects.empty": "No projects yet.",
   "meta.projectsDescription": "{name}'s projects: things I've built and share."
 }

@@ -1,0 +1,139 @@
+---
+import BaseLayout from "./BaseLayout.astro";
+import { localizePath, useTranslations, type Language } from "../i18n";
+import {
+  projectKindLabelKeys,
+  projectStatusLabelKeys,
+} from "../data/project-options";
+import type { ProjectSummary } from "../lib/projects";
+interface Props {
+  project: ProjectSummary;
+  lang: Language;
+}
+const { project, lang } = Astro.props;
+const t = useTranslations(lang);
+const projectsPath = localizePath(lang, "/projects/");
+const kindLabel = t(projectKindLabelKeys[project.kind]);
+const statusLabel = t(projectStatusLabelKeys[project.status]);
+---
+
+<BaseLayout
+  title={project.title}
+  description={project.description}
+  pageType="WebPage"
+>
+  <div class="shell project-page template-moc">
+    <a class="text-link project-back" href={projectsPath}>
+      <span class="icon-[lucide--arrow-left]" aria-hidden="true"></span>
+      {t("projects.back")}
+    </a>
+
+    <header class="card project-hero">
+      <span class="eyebrow project-eyebrow">
+        {kindLabel} · {statusLabel}
+      </span>
+      <h1>{project.title}</h1>
+      <p class="project-description">{project.description}</p>
+      <div class="project-actions">
+        {project.url && (
+          <a class="btn" href={project.url} target="_blank" rel="noreferrer">
+            {t("projects.visit")}
+            <span class="icon-[lucide--arrow-up-right]" aria-hidden="true" />
+          </a>
+        )}
+        {project.repo && (
+          <a
+            class="btn secondary"
+            href={project.repo}
+            target="_blank"
+            rel="noreferrer"
+          >
+            {t("projects.repo")}
+            <span class="icon-[simple-icons--github]" aria-hidden="true" />
+          </a>
+        )}
+      </div>
+      {(project.tech.length > 0 || project.tags.length > 0) && (
+        <div class="project-meta">
+          {project.tech.map((item) => (
+            <span class="chip project-tech">{item}</span>
+          ))}
+          {project.tags.map((tag) => (
+            <a
+              class="chip"
+              href={`${localizePath(lang, "/posts/")}?tag=${encodeURIComponent(tag)}`}
+            >
+              # {tag}
+            </a>
+          ))}
+        </div>
+      )}
+    </header>
+
+    <section class="card project-body prose">
+      <slot />
+    </section>
+  </div>
+</BaseLayout>
+
+<style>
+  .project-page {
+    display: grid;
+    gap: 18px;
+    margin-top: 28px;
+    margin-bottom: 56px;
+  }
+  .project-back {
+    justify-self: start;
+  }
+  .project-hero {
+    padding: 28px 32px;
+  }
+  .project-eyebrow {
+    display: block;
+    margin-bottom: 10px;
+  }
+  .project-hero h1 {
+    margin: 0;
+    font-size: 32px;
+    line-height: 1.15;
+  }
+  .project-description {
+    margin: 10px 0 0;
+    color: var(--muted);
+    font-size: 17px;
+    line-height: 1.6;
+  }
+  .project-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 18px;
+  }
+  .project-actions .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .project-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 18px;
+  }
+  .project-tech {
+    cursor: default;
+  }
+  .project-body {
+    padding: 24px 32px;
+  }
+  @media (max-width: 720px) {
+    .project-hero,
+    .project-body {
+      padding: 22px 20px;
+    }
+    .project-hero h1 {
+      font-size: 27px;
+    }
+  }
+</style>
