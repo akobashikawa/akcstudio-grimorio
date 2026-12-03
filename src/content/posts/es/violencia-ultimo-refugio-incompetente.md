@@ -5,7 +5,7 @@ date: 2026-11-24
 lang: es
 category: notes
 tags:
-  - SciFi
+  - scifi
   - Thinking
   - asimov
 featured: false

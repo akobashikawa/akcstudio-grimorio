@@ -6,8 +6,9 @@ date: 2026-11-23
 lang: es
 category: stories
 tags:
-  - SciFi
+  - scifi
 featured: false
+draft: false
 ---
 ![Bajo una cierta luna](/covers/apolo11-amarizaje.jpg)
 
