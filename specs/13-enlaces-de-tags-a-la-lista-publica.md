@@ -1,6 +1,6 @@
 # SPEC 13 — Enlaces de tags a la lista pública
 
-> **Status:** Approved
+> **Status:** Implemented
 > **Kind:** Feature
 > **Refactor:** —
 > **Depends on:** SPEC 11, SPEC 12
