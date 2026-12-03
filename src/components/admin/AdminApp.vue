@@ -11,24 +11,30 @@ import {
 } from "../../lib/admin-auth-client";
 import type { AdminSessionPayload } from "../../lib/admin-auth";
 import {
+  commitTagChange,
   deletePost,
   getPost,
   GithubApiError,
   isValidSlug,
   listDeployRuns,
   listPosts,
+  listTagCatalog,
+  TagRefConflictError,
   type CreatePostPrefill,
   type CreatePostResult,
   type DeployRun,
   type PostSummary,
+  type TagCatalog,
 } from "../../lib/github-content";
 import { today, type PostLanguage } from "../../lib/frontmatter";
+import type { TagChange } from "../../lib/tags";
 import LoginCard from "./LoginCard.vue";
 import PostCreator from "./PostCreator.vue";
 import PostEditor from "./PostEditor.vue";
 import PostList from "./PostList.vue";
+import TagAdmin from "./TagAdmin.vue";
 
-type AdminView = "list" | "edit" | "new";
+type AdminView = "list" | "edit" | "new" | "tags";
 
 const props = defineProps<{
   repo: AdminRepoConfig;
@@ -50,6 +56,11 @@ const createPrefill = ref<CreatePostPrefill | null>(null);
 const createNotice = ref("");
 const listNotice = ref("");
 const deleting = ref(false);
+const tagCatalog = ref<TagCatalog | null>(null);
+const tagLoading = ref(false);
+const tagApplying = ref(false);
+const tagError = ref("");
+const tagNotice = ref("");
 
 type DeployStatus = {
   sha: string; // commit being deployed
@@ -240,6 +251,69 @@ async function loadPosts() {
   }
 }
 
+async function loadTags() {
+  const current = session.value;
+  if (!current) return;
+
+  tagLoading.value = true;
+  tagError.value = "";
+  try {
+    tagCatalog.value = await listTagCatalog(props.repo, current.token);
+  } catch (reason) {
+    if (reason instanceof GithubApiError && reason.status === 401) {
+      onUnauthorized();
+    } else if (reason instanceof GithubApiError && reason.status === 403) {
+      tagError.value = `GitHub denied access: ${reason.message}. Check that the GitHub App is installed on ${props.repo.owner}/${props.repo.repo} with Contents: Read and write.`;
+    } else {
+      tagError.value =
+        reason instanceof Error ? reason.message : "Could not load tags.";
+    }
+  } finally {
+    tagLoading.value = false;
+  }
+}
+
+function describeTagChange(change: TagChange, count: number): string {
+  const posts = count === 1 ? "post" : "posts";
+  return change.type === "rename"
+    ? `Renamed "${change.from}" to "${change.to}" in ${count} ${posts}.`
+    : `Deleted "${change.tag}" from ${count} ${posts}.`;
+}
+
+async function applyTagChange(change: TagChange) {
+  const current = session.value;
+  const catalog = tagCatalog.value;
+  if (!current || !catalog || tagApplying.value) return;
+
+  tagApplying.value = true;
+  tagError.value = "";
+  tagNotice.value = "";
+  try {
+    const result = await commitTagChange(props.repo, current.token, {
+      headSha: catalog.headSha,
+      change,
+    });
+    if (!result.commitSha) return;
+    tagNotice.value = describeTagChange(change, result.changed.length);
+    trackDeploy(result.commitSha);
+    await loadTags();
+  } catch (reason) {
+    if (reason instanceof TagRefConflictError) {
+      tagError.value =
+        "The repository changed while preparing this change. Nothing was published. Refresh the tags and try again.";
+    } else if (reason instanceof GithubApiError && reason.status === 401) {
+      onUnauthorized();
+    } else if (reason instanceof GithubApiError && reason.status === 403) {
+      tagError.value = `GitHub denied access: ${reason.message}. Check that the GitHub App is installed on ${props.repo.owner}/${props.repo.repo} with Contents: Read and write.`;
+    } else {
+      tagError.value =
+        reason instanceof Error ? reason.message : "Could not change tags.";
+    }
+  } finally {
+    tagApplying.value = false;
+  }
+}
+
 function logout() {
   forgetSignedIn();
   stopDeployTracking();
@@ -250,6 +324,10 @@ function logout() {
   listNotice.value = "";
   createNotice.value = "";
   createPrefill.value = null;
+  tagCatalog.value = null;
+  tagError.value = "";
+  tagNotice.value = "";
+  tagApplying.value = false;
   view.value = "list";
   selectedPost.value = null;
   loginError.value = "";
@@ -276,10 +354,24 @@ function startCreate(lang: PostLanguage = "en") {
   updateQuery();
 }
 
+function openTags() {
+  listNotice.value = "";
+  createNotice.value = "";
+  createPrefill.value = null;
+  selectedPost.value = null;
+  tagError.value = "";
+  tagNotice.value = "";
+  view.value = "tags";
+  updateQuery();
+  void loadTags();
+}
+
 function backToList() {
   listNotice.value = "";
   createNotice.value = "";
   createPrefill.value = null;
+  tagError.value = "";
+  tagNotice.value = "";
   view.value = "list";
   selectedPost.value = null;
   updateQuery();
@@ -359,6 +451,10 @@ function onUnauthorized() {
   listNotice.value = "";
   createNotice.value = "";
   createPrefill.value = null;
+  tagCatalog.value = null;
+  tagError.value = "";
+  tagNotice.value = "";
+  tagApplying.value = false;
   view.value = "list";
   selectedPost.value = null;
   loginError.value = "Your GitHub session expired. Connect again.";
@@ -536,9 +632,21 @@ function formatExpiration(expiresAt: number): string {
           @edit="editPost"
           @create="startCreate"
           @refresh="loadPosts"
+          @manage-tags="openTags"
           @delete="removePost"
         />
       </template>
+      <TagAdmin
+        v-else-if="view === 'tags'"
+        :catalog="tagCatalog"
+        :loading="tagLoading"
+        :applying="tagApplying"
+        :error="tagError"
+        :notice="tagNotice"
+        @back="backToList"
+        @refresh="loadTags"
+        @change="applyTagChange"
+      />
       <PostEditor
         v-else-if="view === 'edit' && selectedPost"
         :key="`${selectedPost.lang}/${selectedPost.slug}`"

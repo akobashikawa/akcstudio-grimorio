@@ -54,6 +54,208 @@ const stubPostListings = (page: Page): void => {
   });
 };
 
+type TagFixture = {
+  lang: "en" | "es";
+  slug: string;
+  title: string;
+  tags: string[];
+  draft?: boolean;
+  updated?: string;
+  extra?: Record<string, unknown>;
+};
+
+const tagPostSource = (fixture: TagFixture): string =>
+  serializePost(
+    {
+      title: fixture.title,
+      description: "A fixture post",
+      date: "2026-01-02",
+      ...(fixture.updated ? { updated: fixture.updated } : {}),
+      lang: fixture.lang,
+      category: "notes",
+      tags: fixture.tags,
+      featured: false,
+      draft: fixture.draft ?? false,
+    },
+    "Fixture body.",
+    fixture.extra,
+  );
+
+const TAG_FIXTURES: TagFixture[] = [
+  {
+    lang: "en",
+    slug: "astro",
+    title: "Astro post",
+    tags: ["Astro", "test"],
+    updated: "2026-01-01",
+    extra: { serie: "fixture" },
+  },
+  {
+    lang: "en",
+    slug: "draft",
+    title: "Draft post",
+    tags: ["Astro"],
+    draft: true,
+  },
+  {
+    lang: "es",
+    slug: "astro",
+    title: "Post de Astro",
+    tags: ["Astro", "astro"],
+  },
+];
+
+// The rename tests need posts the change does not touch, to prove they stay
+// out of the tree.
+const RENAME_FIXTURES: TagFixture[] = [
+  ...TAG_FIXTURES,
+  {
+    lang: "es",
+    slug: "guia",
+    title: "Guía de Astro",
+    tags: ["astro"],
+  },
+  {
+    lang: "en",
+    slug: "other",
+    title: "Other post",
+    tags: ["Vue"],
+  },
+];
+
+type TagTreeEntry = {
+  path: string;
+  mode: string;
+  type: string;
+  content: string;
+};
+
+type TagApiCalls = {
+  trees: Array<{ base_tree?: string; tree: TagTreeEntry[] }>;
+  commits: Array<{ message?: string; tree?: string; parents?: string[] }>;
+  patches: Array<{ sha?: string; force?: boolean }>;
+  headSha: () => string;
+};
+
+const stubTagApi = (
+  page: Page,
+  fixtures: TagFixture[] = TAG_FIXTURES,
+): TagApiCalls => {
+  let headSha = "head-sha";
+  const calls: TagApiCalls = {
+    trees: [],
+    commits: [],
+    patches: [],
+    headSha: () => headSha,
+  };
+  const repo = `/repos/${OWNER}/${REPO}`;
+
+  page.route("https://api.github.com/**", async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (request.method() === "OPTIONS") {
+      return route.fulfill({ status: 204, headers: CORS });
+    }
+    if (url.pathname === `${repo}/git/ref/heads/master`) {
+      return route.fulfill(jsonResponse({ object: { sha: headSha } }));
+    }
+    if (
+      request.method() === "GET" &&
+      url.pathname === `${repo}/git/commits/${headSha}`
+    ) {
+      return route.fulfill(
+        jsonResponse({ sha: headSha, tree: { sha: "base-tree-sha" } }),
+      );
+    }
+    if (request.method() === "POST" && url.pathname === `${repo}/git/trees`) {
+      calls.trees.push(
+        JSON.parse(request.postData() ?? "{}") as TagApiCalls["trees"][0],
+      );
+      return route.fulfill(jsonResponse({ sha: "new-tree-sha" }, {}, 201));
+    }
+    if (
+      request.method() === "POST" &&
+      url.pathname === `${repo}/git/commits`
+    ) {
+      calls.commits.push(
+        JSON.parse(request.postData() ?? "{}") as TagApiCalls["commits"][0],
+      );
+      return route.fulfill(jsonResponse({ sha: "new-commit-sha" }, {}, 201));
+    }
+    if (
+      request.method() === "PATCH" &&
+      url.pathname === `${repo}/git/refs/heads/master`
+    ) {
+      const body = JSON.parse(request.postData() ?? "{}") as {
+        sha?: string;
+      };
+      calls.patches.push(body);
+      headSha = body.sha ?? "new-commit-sha";
+      return route.fulfill(jsonResponse({ object: { sha: headSha } }));
+    }
+    if (url.pathname === `${repo}/actions/runs`) {
+      return route.fulfill(
+        jsonResponse({ total_count: 0, workflow_runs: [] }),
+      );
+    }
+    for (const lang of ["en", "es"] as const) {
+      if (url.pathname === `${repo}/contents/src/content/posts/${lang}`) {
+        const items = fixtures
+          .filter((fixture) => fixture.lang === lang)
+          .map((fixture) => ({
+            type: "file",
+            name: `${fixture.slug}.md`,
+            path: `src/content/posts/${lang}/${fixture.slug}.md`,
+            sha: `${lang}-${fixture.slug}-sha`,
+          }));
+        return route.fulfill(jsonResponse(items));
+      }
+    }
+    const file = url.pathname.match(
+      /\/contents\/src\/content\/posts\/(en|es)\/([^/]+)\.md$/,
+    );
+    if (file) {
+      const [, lang, slug] = file;
+      const fixture = fixtures.find(
+        (candidate) => candidate.lang === lang && candidate.slug === slug,
+      );
+      if (!fixture) {
+        return route.fulfill({ status: 404, headers: CORS, body: "{}" });
+      }
+      return route.fulfill(
+        jsonResponse({
+          type: "file",
+          name: `${slug}.md`,
+          path: `src/content/posts/${lang}/${slug}.md`,
+          sha: `${lang}-${slug}-sha`,
+          content: Buffer.from(tagPostSource(fixture), "utf8").toString(
+            "base64",
+          ),
+          encoding: "base64",
+        }),
+      );
+    }
+    return route.fulfill({ status: 404, headers: CORS, body: "{}" });
+  });
+
+  return calls;
+};
+
+async function openTagsView(
+  page: Page,
+  fixtures: TagFixture[] = TAG_FIXTURES,
+): Promise<TagApiCalls> {
+  await page.addInitScript(() => {
+    localStorage.setItem("grimorio.admin", "1");
+  });
+  stubSession(page, SESSION_PAYLOAD);
+  const calls = stubTagApi(page, fixtures);
+  await page.goto("/admin/");
+  await expect(page.getByText("@tester")).toBeVisible();
+  await page.getByRole("button", { name: "Manage tags" }).click();
+  return calls;
+}
+
 test("Admin shows the login card when unauthenticated", async ({ page }) => {
   stubSession(page, { error: "unauthenticated" }, 401);
   await page.goto("/admin/");
@@ -123,6 +325,149 @@ test("Admin loads the list with a session and purges legacy keys", async ({
       localStorage.getItem("grimorio.github.writeVerified"),
     ),
   ).toBeNull();
+});
+
+test("Tags view lists every tag with per-language counts", async ({ page }) => {
+  await openTagsView(page);
+
+  await expect(
+    page.getByRole("heading", { name: "Tags", exact: true }),
+  ).toBeVisible();
+
+  const table = page.getByRole("table", { name: "Tags" });
+  await expect(table.getByRole("rowheader")).toHaveText([
+    "Astro",
+    "astro",
+    "test",
+  ]);
+
+  const astro = table
+    .getByRole("rowheader", { name: "Astro", exact: true })
+    .locator("..");
+  const astroCells = astro.getByRole("cell");
+  await expect(astroCells.nth(0)).toHaveText("2");
+  await expect(astroCells.nth(1)).toHaveText("1");
+  await expect(astroCells.nth(2)).toHaveText("3");
+
+  const lowerAstro = table
+    .getByRole("rowheader", { name: "astro", exact: true })
+    .locator("..");
+  const lowerCells = lowerAstro.getByRole("cell");
+  await expect(lowerCells.nth(0)).toHaveText("0");
+  await expect(lowerCells.nth(1)).toHaveText("1");
+  await expect(lowerCells.nth(2)).toHaveText("1");
+});
+
+test("Renaming a tag creates a single atomic commit", async ({ page }) => {
+  const calls = await openTagsView(page, RENAME_FIXTURES);
+
+  await page.getByRole("button", { name: "Rename tag Astro", exact: true }).click();
+  const input = page.getByLabel("New name for tag Astro", { exact: true });
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue("Astro");
+  await expect(page.getByRole("button", { name: "Save" })).toBeDisabled();
+
+  await input.fill("AstroJS");
+  await expect(page.getByRole("button", { name: "Save" })).toBeEnabled();
+  await input.press("Enter");
+
+  const preview = page.getByRole("region", { name: "Tag change preview" });
+  await expect(preview).toContainText('Rename tag "Astro"');
+  await expect(preview).toContainText("This will update 3 posts:");
+  await expect(preview).toContainText("src/content/posts/en/astro.md");
+  await expect(preview).toContainText("src/content/posts/en/draft.md");
+  await expect(preview).toContainText("src/content/posts/es/astro.md");
+  await expect(preview.getByRole("listitem")).toHaveCount(3);
+
+  await page.getByRole("button", { name: "Confirm rename" }).click();
+
+  await expect(page.locator(".admin-success")).toHaveText(
+    'Renamed "Astro" to "AstroJS" in 3 posts.',
+  );
+  expect(calls.trees).toHaveLength(1);
+  expect(calls.commits).toHaveLength(1);
+  expect(calls.patches).toHaveLength(1);
+
+  const tree = calls.trees[0];
+  expect(tree.base_tree).toBe("base-tree-sha");
+  expect(tree.tree.map((entry) => entry.path).sort()).toEqual([
+    "src/content/posts/en/astro.md",
+    "src/content/posts/en/draft.md",
+    "src/content/posts/es/astro.md",
+  ]);
+  expect(
+    tree.tree.every(
+      (entry) => entry.mode === "100644" && entry.type === "blob",
+    ),
+  ).toBe(true);
+  expect(tree.tree.some((entry) => entry.path.endsWith("other.md"))).toBe(
+    false,
+  );
+
+  const contents = new Map(
+    tree.tree.map((entry) => [entry.path, entry.content]),
+  );
+  const renamed = parsePostSource(
+    contents.get("src/content/posts/en/astro.md") ?? "",
+    "en",
+  );
+  expect(renamed.frontmatter.tags).toEqual(["AstroJS", "test"]);
+  expect(renamed.frontmatter.updated).toBe("2026-01-01");
+  expect(renamed.unknownFrontmatter).toEqual({ serie: "fixture" });
+  expect(renamed.body).toContain("Fixture body.");
+
+  expect(calls.commits[0].message).toBe("cms: rename tag Astro to AstroJS");
+  expect(calls.commits[0].tree).toBe("new-tree-sha");
+  expect(calls.commits[0].parents).toEqual(["head-sha"]);
+  expect(calls.patches[0]).toEqual({
+    sha: "new-commit-sha",
+    force: false,
+  });
+  expect(calls.headSha()).toBe("new-commit-sha");
+});
+
+test("Renaming to an existing tag merges and deduplicates", async ({
+  page,
+}) => {
+  const calls = await openTagsView(page, RENAME_FIXTURES);
+
+  await page.getByRole("button", { name: "Rename tag astro", exact: true }).click();
+  const input = page.getByLabel("New name for tag astro", { exact: true });
+  await input.fill("Astro");
+  await input.press("Enter");
+
+  const preview = page.getByRole("region", { name: "Tag change preview" });
+  await expect(preview).toContainText("This will update 2 posts:");
+  await expect(preview).toContainText(
+    '"Astro" already exists in 3 posts. The lists will be merged.',
+  );
+  await expect(preview.getByRole("listitem")).toHaveCount(2);
+
+  await page.getByRole("button", { name: "Confirm rename" }).click();
+
+  await expect(page.locator(".admin-success")).toHaveText(
+    'Renamed "astro" to "Astro" in 2 posts.',
+  );
+  expect(calls.trees).toHaveLength(1);
+  const tree = calls.trees[0];
+  expect(tree.tree.map((entry) => entry.path).sort()).toEqual([
+    "src/content/posts/es/astro.md",
+    "src/content/posts/es/guia.md",
+  ]);
+
+  const contents = new Map(
+    tree.tree.map((entry) => [entry.path, entry.content]),
+  );
+  expect(
+    parsePostSource(contents.get("src/content/posts/es/astro.md") ?? "", "es")
+      .frontmatter.tags,
+  ).toEqual(["Astro"]);
+  expect(
+    parsePostSource(contents.get("src/content/posts/es/guia.md") ?? "", "es")
+      .frontmatter.tags,
+  ).toEqual(["Astro"]);
+
+  expect(calls.commits[0].message).toBe("cms: rename tag astro to Astro");
 });
 
 test("New post creates one file in the chosen language", async ({ page }) => {

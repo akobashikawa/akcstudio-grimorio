@@ -8,6 +8,7 @@ import {
   type PostFrontmatter,
   type PostLanguage,
 } from "./frontmatter";
+import { summarizeTags, transformTags, type TagChange, type TagUsage } from "./tags";
 
 const API_BASE = "https://api.github.com";
 const CONTENT_ROOT = "src/content/posts";
@@ -21,6 +22,16 @@ export class GithubApiError extends Error {
   ) {
     super(message);
     this.name = "GithubApiError";
+  }
+}
+
+/** The branch moved after the tag catalog was read, so nothing was written. */
+export class TagRefConflictError extends Error {
+  constructor(
+    message = "The repository changed while preparing this change.",
+  ) {
+    super(message);
+    this.name = "TagRefConflictError";
   }
 }
 
@@ -51,9 +62,24 @@ export type PostSummary = {
   title: string;
   date: string;
   category: string;
+  tags: string[];
   draft: boolean;
   updated?: string;
   sha: string;
+};
+
+// A snapshot of the repository at one commit. The tag admin previews and
+// writes against this exact tree; if the branch moves, the write is rejected.
+export type TagCatalog = {
+  headSha: string;
+  tags: TagUsage[];
+  posts: PostSummary[];
+};
+
+export type TagChangeResult = {
+  // null when no file changed and no commit was created
+  commitSha: string | null;
+  changed: Array<{ lang: PostLanguage; slug: string }>;
 };
 
 export type SavePostInput = {
@@ -132,6 +158,19 @@ type UserResponse = {
 };
 
 type GitObjectResponse = {
+  sha: string;
+};
+
+type GitRefResponse = {
+  object: { sha: string };
+};
+
+type GitCommitResponse = {
+  sha: string;
+  tree: { sha: string };
+};
+
+type GitTreeResponse = {
   sha: string;
 };
 
@@ -243,10 +282,12 @@ function repoPath(config: AdminRepoConfig): string {
   return `/repos/${config.owner}/${config.repo}`;
 }
 
-function contentsPath(config: AdminRepoConfig, path: string): string {
-  return `${repoPath(config)}/contents/${path}?ref=${encodeURIComponent(
-    config.branch,
-  )}`;
+function contentsPath(
+  config: AdminRepoConfig,
+  path: string,
+  ref: string = config.branch,
+): string {
+  return `${repoPath(config)}/contents/${path}?ref=${encodeURIComponent(ref)}`;
 }
 
 export async function validateToken(
@@ -312,9 +353,10 @@ export async function listPosts(
   config: AdminRepoConfig,
   token: string,
   lang: PostLanguage,
+  ref?: string,
 ): Promise<PostSummary[]> {
   const items = await githubJson<ContentsItem[]>(
-    contentsPath(config, `${CONTENT_ROOT}/${lang}`),
+    contentsPath(config, `${CONTENT_ROOT}/${lang}`, ref),
     token,
   );
   const files = items.filter(
@@ -328,7 +370,7 @@ export async function listPosts(
     files.map(async (item) => {
       const slug = item.name.replace(/\.md$/, "");
       try {
-        const post = await getPost(config, token, lang, slug);
+        const post = await getPost(config, token, lang, slug, ref);
         return summarize(post);
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
@@ -342,15 +384,140 @@ export async function listPosts(
   );
 }
 
+export async function listTagCatalog(
+  config: AdminRepoConfig,
+  token: string,
+): Promise<TagCatalog> {
+  const ref = await githubJson<GitRefResponse>(
+    `${repoPath(config)}/git/ref/heads/${encodeURIComponent(config.branch)}`,
+    token,
+  );
+  const headSha = ref.object.sha;
+
+  const [en, es] = await Promise.all([
+    listPosts(config, token, "en", headSha),
+    listPosts(config, token, "es", headSha),
+  ]);
+  const posts = [...en, ...es];
+
+  return { headSha, tags: summarizeTags(posts), posts };
+}
+
+/**
+ * Rename or delete one tag in every post, as a single commit. Nothing is
+ * written when the branch moved after the catalog was read, and files whose
+ * tags do not change are left out of the tree.
+ */
+export async function commitTagChange(
+  config: AdminRepoConfig,
+  token: string,
+  input: { headSha: string; change: TagChange },
+): Promise<TagChangeResult> {
+  const repo = repoPath(config);
+  const branch = encodeURIComponent(config.branch);
+
+  const ref = await githubJson<GitRefResponse>(
+    `${repo}/git/ref/heads/${branch}`,
+    token,
+  );
+  if (ref.object.sha !== input.headSha) throw new TagRefConflictError();
+
+  const [en, es] = await Promise.all([
+    listPosts(config, token, "en", input.headSha),
+    listPosts(config, token, "es", input.headSha),
+  ]);
+  const affected = [...en, ...es].filter(
+    (post) => transformTags(post.tags, input.change) !== post.tags,
+  );
+
+  if (affected.length === 0) return { commitSha: null, changed: [] };
+
+  const files = await Promise.all(
+    affected.map(async (post) => {
+      const file = await getPost(
+        config,
+        token,
+        post.lang,
+        post.slug,
+        input.headSha,
+      );
+      return {
+        path: file.path,
+        content: serializePost(
+          {
+            ...file.frontmatter,
+            tags: transformTags(file.frontmatter.tags, input.change),
+          },
+          file.body,
+          file.unknownFrontmatter,
+        ),
+      };
+    }),
+  );
+
+  const head = await githubJson<GitCommitResponse>(
+    `${repo}/git/commits/${input.headSha}`,
+    token,
+  );
+  const tree = await githubJson<GitTreeResponse>(`${repo}/git/trees`, token, {
+    method: "POST",
+    body: JSON.stringify({
+      base_tree: head.tree.sha,
+      tree: files.map((file) => ({
+        path: file.path,
+        mode: "100644",
+        type: "blob",
+        content: file.content,
+      })),
+    }),
+  });
+
+  const message =
+    input.change.type === "rename"
+      ? `cms: rename tag ${input.change.from} to ${input.change.to}`
+      : `cms: delete tag ${input.change.tag}`;
+  const commit = await githubJson<GitObjectResponse>(
+    `${repo}/git/commits`,
+    token,
+    {
+      method: "POST",
+      body: JSON.stringify({
+        message,
+        tree: tree.sha,
+        parents: [input.headSha],
+      }),
+    },
+  );
+
+  try {
+    await githubJson<GitRefResponse>(`${repo}/git/refs/heads/${branch}`, token, {
+      method: "PATCH",
+      body: JSON.stringify({ sha: commit.sha, force: false }),
+    });
+  } catch (error) {
+    // 422 means the ref moved between the pre-check and the PATCH.
+    if (error instanceof GithubApiError && error.status === 422) {
+      throw new TagRefConflictError();
+    }
+    throw error;
+  }
+
+  return {
+    commitSha: commit.sha,
+    changed: affected.map(({ lang, slug }) => ({ lang, slug })),
+  };
+}
+
 export async function getPost(
   config: AdminRepoConfig,
   token: string,
   lang: PostLanguage,
   slug: string,
+  ref?: string,
 ): Promise<PostFile> {
   const path = postPath(lang, slug);
   const file = await githubJson<ContentsFile>(
-    contentsPath(config, path),
+    contentsPath(config, path, ref),
     token,
   );
   if (file.type !== "file" || typeof file.content !== "string") {
@@ -591,6 +758,7 @@ function summarize(post: PostFile): PostSummary {
     title: post.frontmatter.title,
     date: post.frontmatter.date,
     category: post.frontmatter.category,
+    tags: post.frontmatter.tags,
     draft: post.frontmatter.draft,
     updated: post.frontmatter.updated,
     sha: post.sha,
