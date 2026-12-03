@@ -188,6 +188,7 @@ async function save() {
         title: result.frontmatter.title,
         date: result.frontmatter.date,
         category: result.frontmatter.category,
+        tags: result.frontmatter.tags,
         draft: result.frontmatter.draft,
         updated: result.frontmatter.updated,
         sha: result.sha,

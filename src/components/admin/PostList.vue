@@ -16,6 +16,7 @@ const emit = defineEmits<{
   edit: [post: PostSummary];
   create: [lang: PostLanguage];
   refresh: [];
+  manageTags: [];
   delete: [post: PostSummary];
 }>();
 
@@ -91,6 +92,14 @@ function confirmDelete(post: PostSummary) {
           @click="emit('refresh')"
         >
           Refresh
+        </button>
+        <button
+          class="btn secondary"
+          type="button"
+          :disabled="loading"
+          @click="emit('manageTags')"
+        >
+          Manage tags
         </button>
         <button class="btn" type="button" @click="startCreate">New post</button>
       </div>
