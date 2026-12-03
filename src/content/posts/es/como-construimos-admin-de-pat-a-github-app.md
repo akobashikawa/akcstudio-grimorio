@@ -10,7 +10,7 @@ tags:
   - cloudflare
   - github
   - oauth
-  - seguridad
+  - security
   - jamstack
 featured: false
 draft: false
