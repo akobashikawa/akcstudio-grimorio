@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
-import { summarizeTags, transformTags } from "../src/lib/tags";
+import { expect, test } from "vitest";
+import { summarizeTags, transformTags } from "../../src/lib/tags";
 
 test("summarizeTags counts posts once and sorts case-insensitively", () => {
   const usages = summarizeTags([

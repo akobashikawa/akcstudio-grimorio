@@ -1,6 +1,6 @@
 # SPEC 14 — Vitest para unit y Playwright para E2E
 
-> **Status:** Approved
+> **Status:** Implemented
 > **Kind:** Refactor
 > **Depends on:** —
 > **Date:** 2026-12-03
@@ -25,7 +25,7 @@ La guía oficial de Astro recomienda Vitest para unit/integración y Playwright 
 
 **In:**
 
-- Añadir `vitest` como `devDependency` y `vitest.config.ts` usando `getViteConfig()` de `astro/config`.
+- Añadir `vitest` como `devDependency` y `vitest.config.ts` con `defineConfig` de `vitest/config` y un alias mínimo de `astro:content` para aislar los tests unitarios del build de Astro.
 - Convención de nombres: `*.test.ts` para Vitest y `*.spec.ts` para Playwright.
 - Migrar `tests/frontmatter.spec.ts` a `tests/unit/frontmatter.test.ts`.
 - Migrar `tests/tags.spec.ts` a `tests/unit/tags.test.ts`.
@@ -68,16 +68,25 @@ tests/
 `vitest.config.ts`:
 
 ```ts
-/// <reference types="vitest/config" />
-import { getViteConfig } from "astro/config";
+import { fileURLToPath } from "node:url";
+import { defineConfig } from "vitest/config";
 
-export default getViteConfig({
+export default defineConfig({
+  resolve: {
+    alias: {
+      "astro:content": fileURLToPath(
+        new URL("./tests/unit/mocks/astro-content.ts", import.meta.url),
+      ),
+    },
+  },
   test: {
     include: ["tests/**/*.test.ts"],
     environment: "node",
   },
 });
 ```
+
+El alias solo existe para que `src/lib/posts.ts` pueda importarse en Node sin cargar la integración de contenido ni el adapter de Cloudflare. El stub vive en `tests/unit/mocks/astro-content.ts` y devuelve una colección vacía.
 
 Playwright mantiene `testDir: "./tests"` pero añade:
 
@@ -103,7 +112,8 @@ La integración estática de `blog.spec.ts` (SEO, RSS, sitemap) se evaluará en 
 ## Decisiones
 
 - **Sí:** Vitest en entorno `node`. Los tests migrados y los nuevos helpers no necesitan DOM.
-- **Sí:** `getViteConfig()` de `astro/config`, para reutilizar alias, TypeScript y configuración de Vite.
+- **Sí:** `defineConfig` de `vitest/config` con alias de `astro:content`. `getViteConfig()` carga el adapter de Cloudflare y falla en Node con `module is not defined`; los tests unitarios no necesitan ese pipeline.
+- **Sí:** un stub mínimo de `astro:content` en `tests/unit/mocks/` para poder importar `src/lib/posts.ts` sin arrancar Astro.
 - **Sí:** `*.test.ts` para Vitest y `*.spec.ts` para Playwright. La extensión comunica la capa sin abrir el archivo.
 - **Sí:** `tests/posts.ts` se queda como fixture compartido; Vitest puede importarlo sin cambios.
 - **Sí:** añadir tests unitarios a helpers existentes mientras se monta la infraestructura. Evita que la spec solo mueva archivos.
@@ -123,19 +133,20 @@ pnpm test             # unit + build + E2E
 
 ## Risks
 
-| Risk                                                          | Mitigation                                                                                      |
-| ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| Playwright intenta ejecutar los `.test.ts`                    | `testMatch: "**/*.spec.ts"` y comprobar con `playwright test --list`.                           |
-| `getViteConfig()` arrastra la configuración de Cloudflare     | Los tests unitarios no importan `astro:content`, navegador ni Workers.                          |
-| Vitest no es compatible con Vite 8                            | Usar Vitest 5.x, que declara soporte para Vite 8.                                               |
-| Diferencias entre `expect` de Vitest y Playwright             | Los tests migrados solo usan igualdad y `toContain`; cambiar el import a `vitest`.              |
-| La migración no reduce el tiempo de CI                        | El ahorro principal es de feedback local. El CI baja cuando se separe la suite E2E (otra spec). |
-| Se duplica cobertura entre capas                              | Tabla de reparto y regla: al migrar un test, eliminar el original.                              |
-| Los nuevos unit tests se acoplan a detalles de implementación | Probar contratos públicos (`slugify`, `postPath`, base64), no funciones internas.               |
+| Risk                                                          | Mitigation                                                                                           |
+| ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Playwright intenta ejecutar los `.test.ts`                    | `testMatch: "**/*.spec.ts"` y comprobar con `playwright test --list`.                                |
+| `getViteConfig()` arrastra la configuración de Cloudflare     | Usar `defineConfig` de `vitest/config` y el alias mínimo de `astro:content`; no se carga el adapter. |
+| El stub de `astro:content` se desvía de la API real           | Mantenerlo mínimo (`getCollection`) y no probar código que dependa de contenido real.                |
+| Vitest no es compatible con Vite 8                            | Usar Vitest 5.x, que declara soporte para Vite 8.                                                    |
+| Diferencias entre `expect` de Vitest y Playwright             | Los tests migrados solo usan igualdad y `toContain`; cambiar el import a `vitest`.                   |
+| La migración no reduce el tiempo de CI                        | El ahorro principal es de feedback local. El CI baja cuando se separe la suite E2E (otra spec).      |
+| Se duplica cobertura entre capas                              | Tabla de reparto y regla: al migrar un test, eliminar el original.                                   |
+| Los nuevos unit tests se acoplan a detalles de implementación | Probar contratos públicos (`slugify`, `postPath`, base64), no funciones internas.                    |
 
 ## Implementación
 
-1. Instalar `vitest` y crear `vitest.config.ts`.
+1. Instalar `vitest` y crear `vitest.config.ts` con el alias de `astro:content`.
 2. Configurar `testMatch` en `playwright.config.ts`.
 3. Mover y adaptar los tests de `frontmatter` y `tags`.
 4. Añadir los tests unitarios de `slug`, `github-content` y `posts`.
@@ -146,8 +157,7 @@ pnpm test             # unit + build + E2E
 
 ## Validación
 
-- `pnpm test:unit` ejecuta al menos los 14 tests migrados y los nuevos, en menos de 5 segundos.
-- `pnpm exec playwright test --list` no muestra ningún `.test.ts`.
+- `pnpm test:unit` ejecuta al menos los 14 tests migrados y los nuevos, en menos de 5 segundos.- `pnpm exec playwright test --list` no muestra ningún `.test.ts`.
 - `pnpm build` sigue pasando.
 - `pnpm exec playwright test` mantiene la suite E2E actual en verde.
 - El workflow de calidad ejecuta unit antes del build y termina en verde.

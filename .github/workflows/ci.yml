@@ -27,6 +27,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm format:check
       - run: pnpm audit --audit-level=high
+      - run: pnpm test:unit
       - run: pnpm build
         env:
           SITE_URL: https://akcstudio.com

@@ -19,11 +19,11 @@ A fast, bilingual blog theme for Astro, built for writing of any kind: guides, n
 - **Generated images.** Each post gets a 1200×630 social card and a wide hero banner rendered from its title and category at build time — no design work per post. Drop an image in `src/assets/banners/` to override the banner for a specific post.
 - **SEO without the busywork.** Per-page canonical URLs, `hreflang`, Open Graph and Twitter tags, JSON-LD structured data, a `sitemap.xml` with real `lastmod` dates, per-language RSS, `robots.txt`, and an `llms.txt` summary for AI crawlers.
 - **Fast by default.** Static output, inlined critical CSS, hover prefetching, and self-hosted fonts. A clean build scores 100 across the board in Lighthouse.
-- **Tested.** A Playwright suite covers navigation, search, theming, i18n, and metadata on both desktop and mobile viewports.
+- **Tested.** A Vitest suite covers pure logic and a Playwright suite covers navigation, search, theming, i18n, and metadata on both desktop and mobile viewports.
 
 ## Tech stack
 
-Astro 7 · Vue 3 (islands only) · Tailwind CSS 4 · TypeScript · Satori + Sharp for image generation · Cloudflare Workers (`@astrojs/cloudflare` + Wrangler) · Playwright for tests.
+Astro 7 · Vue 3 (islands only) · Tailwind CSS 4 · TypeScript · Satori + Sharp for image generation · Cloudflare Workers (`@astrojs/cloudflare` + Wrangler) · Vitest + Playwright for tests.
 
 ## Quick start
 
@@ -36,19 +36,21 @@ pnpm dev
 
 Open <http://localhost:4321>.
 
-| Command               | What it does                             |
-| --------------------- | ---------------------------------------- |
-| `pnpm dev`            | Start the dev server                     |
-| `pnpm build`          | Type-check, then build to `dist/client/` |
-| `pnpm run deploy`     | Build and deploy to Cloudflare Workers   |
-| `pnpm smoke`          | Smoke-test the build or a deployed URL   |
-| `pnpm new-post`       | Scaffold a bilingual post draft          |
-| `pnpm preview`        | Serve the production build locally       |
-| `pnpm check`          | Type-check Astro, Vue, and TypeScript    |
-| `pnpm test`           | Build and run the browser tests          |
-| `pnpm test:a11y`      | Run the axe accessibility checks         |
-| `pnpm format`         | Format the codebase with Prettier        |
-| `pnpm generate-types` | Regenerate Cloudflare binding types      |
+| Command                | What it does                             |
+| ---------------------- | ---------------------------------------- |
+| `pnpm dev`             | Start the dev server                     |
+| `pnpm build`           | Type-check, then build to `dist/client/` |
+| `pnpm run deploy`      | Build and deploy to Cloudflare Workers   |
+| `pnpm smoke`           | Smoke-test the build or a deployed URL   |
+| `pnpm new-post`        | Scaffold a bilingual post draft          |
+| `pnpm preview`         | Serve the production build locally       |
+| `pnpm check`           | Type-check Astro, Vue, and TypeScript    |
+| `pnpm test`            | Run unit tests, build, and browser tests |
+| `pnpm test:unit`       | Run the Vitest unit tests                |
+| `pnpm test:unit:watch` | Run Vitest in watch mode                 |
+| `pnpm test:a11y`       | Run the axe accessibility checks         |
+| `pnpm format`          | Format the codebase with Prettier        |
+| `pnpm generate-types`  | Regenerate Cloudflare binding types      |
 
 ## Project structure
 
@@ -303,6 +305,10 @@ pnpm smoke https://akcstudio.com
 
 The quality-check workflow runs the local variant on every push and pull request, and the deploy workflow runs it against production after each deploy.
 
+### Unit tests
+
+Pure logic (frontmatter, tags, slugs and path helpers) runs with Vitest: `pnpm test:unit` executes it once and `pnpm test:unit:watch` keeps a watcher. Files use the `*.test.ts` suffix under `tests/unit/`; Playwright only picks up `*.spec.ts`.
+
 ### Accessibility checks
 
 `tests/a11y.spec.ts` runs axe on the main pages in both languages and on the two 404 pages, covering WCAG 2.0/2.1 A and AA plus best practices. `pnpm test:a11y` runs only those checks; they are also part of `pnpm test:e2e` and CI.
@@ -338,7 +344,7 @@ A grouped PR carries a single lockfile change, so the coupled packages (Astro wi
 
 Dependabot only proposes versions that are at least three days old (its release cooldown), and it runs pnpm with `--config.minimum-release-age=4320`. If the lockfile already pins something younger than that, the update job fails with `ERR_PNPM_NO_MATURE_MATCHING_VERSION` for every dependency. That is not a configuration error: wait until the package is three days old and re-run the job from **Insights → Dependency graph → Dependabot → Check for updates**.
 
-Every PR runs the quality-check workflow (type-check, post frontmatter and `lang`, `pnpm audit --audit-level=high`, build, smoke test, browser tests, and axe accessibility checks), which is also what keeps the lockfile free of known vulnerabilities.
+Every PR runs the quality-check workflow (type-check, unit tests, post frontmatter and `lang`, `pnpm audit --audit-level=high`, build, smoke test, browser tests, and axe accessibility checks), which is also what keeps the lockfile free of known vulnerabilities.
 
 ## Credits
 

@@ -15,6 +15,7 @@ if (!process.argv.includes("--headed")) {
 
 export default defineConfig({
   testDir: "./tests",
+  testMatch: "**/*.spec.ts",
   fullyParallel: false,
   forbidOnly: Boolean(process.env.CI),
   workers: 1,
