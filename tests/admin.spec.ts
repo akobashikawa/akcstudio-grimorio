@@ -1082,10 +1082,7 @@ test("Editor keeps unknown frontmatter keys when saving", async ({ page }) => {
     return route.fulfill(fileResponse(source));
   });
 
-  await page
-    .getByRole("button", { name: /Welcome en\/welcome/ })
-    .first()
-    .click();
+  await page.getByRole("button", { name: "Edit post en/welcome" }).click();
   await expect(
     page.getByRole("heading", { name: "Edit post", exact: true }),
   ).toBeVisible();
@@ -1143,22 +1140,103 @@ test("Editor header links to the public post in its language", async ({
   await page.goto("/admin/");
   await expect(page.getByText("@tester")).toBeVisible();
 
-  await page
-    .getByRole("button", { name: /Welcome en\/welcome/ })
-    .first()
-    .click();
+  await page.getByRole("button", { name: "Edit post en/welcome" }).click();
   const englishLink = page.getByRole("link", { name: "en/welcome" });
   await expect(englishLink).toHaveAttribute("href", "/posts/welcome/");
   await expect(englishLink).toHaveAttribute("target", "_blank");
 
   await page.getByRole("button", { name: "Back to posts" }).first().click();
-  await page
-    .getByRole("button", { name: /Bienvenido es\/bienvenido/ })
-    .first()
-    .click();
+  await page.getByRole("button", { name: "Edit post es/bienvenido" }).click();
   await expect(
     page.getByRole("link", { name: "es/bienvenido" }),
   ).toHaveAttribute("href", "/es/posts/bienvenido/");
+});
+
+test("List links a post to its public page, category and tags", async ({
+  page,
+}) => {
+  await openListWithWelcomePost(page);
+
+  const row = page.getByRole("listitem").filter({ hasText: "Welcome" });
+  const postLink = row.getByRole("link", { name: "en/welcome", exact: true });
+  await expect(postLink).toHaveAttribute("href", "/posts/welcome/");
+  await expect(postLink).toHaveAttribute("target", "_blank");
+  await expect(
+    row.getByRole("link", { name: "View English posts in category notes" }),
+  ).toHaveAttribute("href", "/posts/?category=notes");
+  await expect(
+    row.getByRole("link", { name: "View English posts tagged Astro" }),
+  ).toHaveAttribute("href", "/posts/?tag=Astro");
+  await expect(
+    row.getByRole("button", { name: "Edit post en/welcome" }),
+  ).toBeVisible();
+});
+
+test("List keeps draft posts unlinked from a public page", async ({ page }) => {
+  await openListWithWelcomePost(
+    page,
+    WELCOME_MD.replace("draft: false", "draft: true"),
+  );
+
+  const row = page.getByRole("listitem").filter({ hasText: "Welcome" });
+  await expect(row.getByText("en/welcome", { exact: true })).toBeVisible();
+  await expect(row.getByRole("link", { name: "en/welcome" })).toHaveCount(0);
+  await expect(
+    row.getByRole("button", { name: "Edit post en/welcome" }),
+  ).toBeVisible();
+});
+
+test("List localizes the post, category and tag links", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("grimorio.admin", "1");
+  });
+  stubSession(page, SESSION_PAYLOAD);
+  await page.route("https://api.github.com/**", async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (request.method() === "OPTIONS") {
+      return route.fulfill({ status: 204, headers: CORS });
+    }
+    if (
+      url.pathname === `/repos/${OWNER}/${REPO}/contents/src/content/posts/en`
+    ) {
+      return route.fulfill(welcomeListing());
+    }
+    if (
+      url.pathname === `/repos/${OWNER}/${REPO}/contents/src/content/posts/es`
+    ) {
+      return route.fulfill(
+        jsonResponse([
+          {
+            type: "file",
+            name: "bienvenido.md",
+            path: "src/content/posts/es/bienvenido.md",
+            sha: "listing-sha-es",
+          },
+        ]),
+      );
+    }
+    if (url.pathname === WELCOME_PATH && request.method() === "GET") {
+      return route.fulfill(fileResponse(WELCOME_MD));
+    }
+    if (url.pathname === ES_WELCOME_PATH && request.method() === "GET") {
+      return route.fulfill(fileResponse(ES_WELCOME_MD));
+    }
+    return route.fulfill({ status: 404, headers: CORS, body: "{}" });
+  });
+  await page.goto("/admin/");
+  await expect(page.getByText("@tester")).toBeVisible();
+
+  const row = page.getByRole("listitem").filter({ hasText: "Bienvenido" });
+  await expect(
+    row.getByRole("link", { name: "es/bienvenido", exact: true }),
+  ).toHaveAttribute("href", "/es/posts/bienvenido/");
+  await expect(
+    row.getByRole("link", { name: "View Spanish posts in category notes" }),
+  ).toHaveAttribute("href", "/es/posts/?category=notes");
+  await expect(
+    row.getByRole("link", { name: "View Spanish posts tagged Astro" }),
+  ).toHaveAttribute("href", "/es/posts/?tag=Astro");
 });
 
 test("Editor header does not link draft posts", async ({ page }) => {
@@ -1166,10 +1244,7 @@ test("Editor header does not link draft posts", async ({ page }) => {
     page,
     WELCOME_MD.replace("draft: false", "draft: true"),
   );
-  await page
-    .getByRole("button", { name: /Welcome en\/welcome/ })
-    .first()
-    .click();
+  await page.getByRole("button", { name: "Edit post en/welcome" }).click();
   await expect(
     page.getByRole("heading", { name: "Edit post", exact: true }),
   ).toBeVisible();
@@ -1194,10 +1269,7 @@ test("Saving without changes does not create a commit", async ({ page }) => {
     return route.fulfill(fileResponse(CANONICAL_WELCOME));
   });
 
-  await page
-    .getByRole("button", { name: /Welcome en\/welcome/ })
-    .first()
-    .click();
+  await page.getByRole("button", { name: "Edit post en/welcome" }).click();
   await expect(
     page.getByRole("heading", { name: "Edit post", exact: true }),
   ).toBeVisible();
@@ -1230,10 +1302,7 @@ test("Editor edits tags as chips and writes them in order", async ({
     return route.fulfill(fileResponse());
   });
 
-  await page
-    .getByRole("button", { name: /Welcome en\/welcome/ })
-    .first()
-    .click();
+  await page.getByRole("button", { name: "Edit post en/welcome" }).click();
   await expect(
     page.getByRole("heading", { name: "Edit post", exact: true }),
   ).toBeVisible();
@@ -1302,10 +1371,7 @@ test("Editor writes an empty tag list as tags: []", async ({ page }) => {
     return route.fulfill(fileResponse());
   });
 
-  await page
-    .getByRole("button", { name: /Welcome en\/welcome/ })
-    .first()
-    .click();
+  await page.getByRole("button", { name: "Edit post en/welcome" }).click();
   await page.getByRole("button", { name: "Remove tag Astro" }).click();
   await page.getByRole("button", { name: "Save changes" }).click();
 
@@ -1384,10 +1450,7 @@ test("Editor preview renders Mermaid diagrams and reports invalid syntax", async
     "",
   ].join("\n");
   await openListWithWelcomePost(page, WELCOME_MD + valid);
-  await page
-    .getByRole("button", { name: /Welcome en\/welcome/ })
-    .first()
-    .click();
+  await page.getByRole("button", { name: "Edit post en/welcome" }).click();
   await page.getByRole("button", { name: "Preview" }).click();
   const figure = page.locator(".admin-preview figure.mermaid-diagram");
   await expect(figure).toHaveAttribute("data-mermaid-state", "rendered", {
@@ -1422,10 +1485,7 @@ test("Editor preview renders Mermaid diagrams and reports invalid syntax", async
 test("Editor deletes the post and returns to the list", async ({ page }) => {
   const { deletes } = await openListWithWelcomePost(page);
 
-  await page
-    .getByRole("button", { name: /Welcome en\/welcome/ })
-    .first()
-    .click();
+  await page.getByRole("button", { name: "Edit post en/welcome" }).click();
   await expect(
     page.getByRole("heading", { name: "Edit post", exact: true }),
   ).toBeVisible();
@@ -1571,10 +1631,7 @@ test("Deploy indicator follows the workflow after a save", async ({ page }) => {
   await page.goto("/admin/");
   await expect(page.getByText("@tester")).toBeVisible();
 
-  await page
-    .getByRole("button", { name: /Welcome en\/welcome/ })
-    .first()
-    .click();
+  await page.getByRole("button", { name: "Edit post en/welcome" }).click();
   await expect(
     page.getByRole("heading", { name: "Edit post", exact: true }),
   ).toBeVisible();
@@ -1645,10 +1702,7 @@ test("Deploy indicator reports a missing Actions permission", async ({
   await page.goto("/admin/");
   await expect(page.getByText("@tester")).toBeVisible();
 
-  await page
-    .getByRole("button", { name: /Welcome en\/welcome/ })
-    .first()
-    .click();
+  await page.getByRole("button", { name: "Edit post en/welcome" }).click();
   await page
     .getByLabel("Body", { exact: true })
     .fill("English body.\n\nEdited before saving.\n");
@@ -1706,10 +1760,7 @@ test("Deploy indicator waits for the run to appear", async ({ page }) => {
   await page.goto("/admin/");
   await expect(page.getByText("@tester")).toBeVisible();
 
-  await page
-    .getByRole("button", { name: /Welcome en\/welcome/ })
-    .first()
-    .click();
+  await page.getByRole("button", { name: "Edit post en/welcome" }).click();
   await page
     .getByLabel("Body", { exact: true })
     .fill("English body.\n\nEdited while waiting.\n");
