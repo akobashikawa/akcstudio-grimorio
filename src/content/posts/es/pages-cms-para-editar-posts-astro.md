@@ -7,7 +7,7 @@ lang: es
 category: guides
 tags:
   - astro
-  - GitHub
+  - github
   - CMS
 featured: false
 draft: false
