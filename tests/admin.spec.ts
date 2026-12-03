@@ -123,6 +123,17 @@ const RENAME_FIXTURES: TagFixture[] = [
   },
 ];
 
+// Adds a tag that only exists in English and needs URL encoding.
+const LINK_FIXTURES: TagFixture[] = [
+  ...TAG_FIXTURES,
+  {
+    lang: "en",
+    slug: "ethics",
+    title: "Ethics post",
+    tags: ["IA, ética"],
+  },
+];
+
 type TagTreeEntry = {
   path: string;
   mode: string;
@@ -389,6 +400,60 @@ test("Tags view lists every tag with per-language counts", async ({ page }) => {
   await expect(lowerCells.nth(0)).toHaveText("0");
   await expect(lowerCells.nth(1)).toHaveText("1");
   await expect(lowerCells.nth(2)).toHaveText("1");
+});
+
+test("The tag counts link to the public list in each language", async ({
+  page,
+}) => {
+  await openTagsView(page, LINK_FIXTURES);
+
+  const table = page.getByRole("table", { name: "Tags" });
+  const row = (tag: string) =>
+    table.getByRole("rowheader", { name: tag, exact: true }).locator("..");
+
+  const astro = row("Astro");
+  await expect(
+    astro.getByRole("link", {
+      name: "View English posts tagged Astro",
+      exact: true,
+    }),
+  ).toHaveAttribute("href", "/posts/?tag=Astro");
+  await expect(
+    astro.getByRole("link", {
+      name: "View Spanish posts tagged Astro",
+      exact: true,
+    }),
+  ).toHaveAttribute("href", "/es/posts/?tag=Astro");
+
+  const lowerAstro = row("astro");
+  await expect(
+    lowerAstro.getByRole("link", {
+      name: "View English posts tagged astro",
+      exact: true,
+    }),
+  ).toHaveCount(0);
+  await expect(lowerAstro.getByRole("cell").nth(0)).toHaveText("0");
+  await expect(
+    lowerAstro.getByRole("link", {
+      name: "View Spanish posts tagged astro",
+      exact: true,
+    }),
+  ).toHaveAttribute("href", "/es/posts/?tag=astro");
+
+  const ethics = row("IA, ética");
+  await expect(
+    ethics.getByRole("link", {
+      name: "View English posts tagged IA, ética",
+      exact: true,
+    }),
+  ).toHaveAttribute("href", "/posts/?tag=IA%2C%20%C3%A9tica");
+  await expect(
+    ethics.getByRole("link", {
+      name: "View Spanish posts tagged IA, ética",
+      exact: true,
+    }),
+  ).toHaveCount(0);
+  await expect(ethics.getByRole("cell").nth(1)).toHaveText("0");
 });
 
 test("Renaming a tag creates a single atomic commit", async ({ page }) => {

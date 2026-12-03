@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref } from "vue";
+import { localizePath } from "../../i18n";
 import { postPath, type TagCatalog } from "../../lib/github-content";
 import { normalizeTag } from "../../lib/frontmatter";
 import { transformTags, type TagChange } from "../../lib/tags";
@@ -25,6 +26,10 @@ const pendingChange = ref<TagChange | null>(null);
 
 function setEditorInput(el: unknown) {
   editorInput.value = el instanceof HTMLInputElement ? el : null;
+}
+
+function tagHref(lang: "en" | "es", tag: string): string {
+  return `${localizePath(lang, "/posts/")}?tag=${encodeURIComponent(tag)}`;
 }
 
 async function startRename(tag: string) {
@@ -156,8 +161,24 @@ const mergeNotice = computed(() => {
           <tbody>
             <tr v-for="usage in catalog.tags" :key="usage.tag">
               <th scope="row">{{ usage.tag }}</th>
-              <td>{{ usage.en }}</td>
-              <td>{{ usage.es }}</td>
+              <td>
+                <a
+                  v-if="usage.en > 0"
+                  :href="tagHref('en', usage.tag)"
+                  :aria-label="`View English posts tagged ${usage.tag}`"
+                  >{{ usage.en }}</a
+                >
+                <span v-else>{{ usage.en }}</span>
+              </td>
+              <td>
+                <a
+                  v-if="usage.es > 0"
+                  :href="tagHref('es', usage.tag)"
+                  :aria-label="`View Spanish posts tagged ${usage.tag}`"
+                  >{{ usage.es }}</a
+                >
+                <span v-else>{{ usage.es }}</span>
+              </td>
               <td>{{ usage.total }}</td>
               <td class="admin-tag-actions">
                 <template v-if="editingTag === usage.tag">
@@ -370,6 +391,13 @@ const mergeNotice = computed(() => {
 .admin-tags-table td {
   color: var(--muted);
   font-variant-numeric: tabular-nums;
+}
+.admin-tags-table td a {
+  color: var(--accent);
+}
+.admin-tags-table td a:hover,
+.admin-tags-table td a:focus-visible {
+  text-decoration: underline;
 }
 .admin-tags-table tbody tr:last-child th,
 .admin-tags-table tbody tr:last-child td {
