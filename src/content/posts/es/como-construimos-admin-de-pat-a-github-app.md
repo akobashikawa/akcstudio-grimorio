@@ -6,7 +6,7 @@ date: 2026-11-27
 lang: es
 category: guides
 tags:
-  - astro
+  - Astro
   - cloudflare
   - github
   - oauth
