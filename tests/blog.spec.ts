@@ -195,6 +195,17 @@ test("Tags, month archives, and an unknown category", async ({ page }) => {
   );
 });
 
+test("The Spanish list filters by tag", async ({ page }) => {
+  const postsEs = publishedPosts("es");
+  const tag = "Astro";
+  const tagCount = postsEs.filter((post) => post.tags.includes(tag)).length;
+  await page.goto(`/es/posts/?tag=${tag}`);
+  await expect(page.locator(".post-card")).toHaveCount(
+    Math.min(tagCount, PAGE_SIZE),
+  );
+  await expect(page.locator(".filter-summary")).toContainText(tag);
+});
+
 test("Search, empty results, and focus restoration", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator(".post-feed")).toHaveAttribute(
