@@ -1,6 +1,6 @@
 # SPEC 12 — Administrador de tags en `/admin/`
 
-> **Status:** Approved
+> **Status:** Implemented
 > **Kind:** Feature
 > **Refactor:** —
 > **Depends on:** SPEC 04, SPEC 06, SPEC 10, SPEC 11
