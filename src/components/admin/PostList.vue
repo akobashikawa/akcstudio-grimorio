@@ -2,6 +2,7 @@
 import { computed, nextTick, ref } from "vue";
 import type { PostSummary } from "../../lib/github-content";
 import type { PostLanguage } from "../../lib/frontmatter";
+import { localizePath } from "../../i18n";
 
 type LanguageFilter = "all" | "en" | "es";
 
@@ -55,6 +56,15 @@ const emptyMessage = computed(() =>
 function startCreate() {
   emit("create", language.value === "all" ? "en" : language.value);
 }
+
+const languageName = (lang: PostLanguage) =>
+  lang === "es" ? "Spanish" : "English";
+const postsPath = (lang: PostLanguage) => localizePath(lang, "/posts/");
+const postHref = (post: PostSummary) => `${postsPath(post.lang)}${post.slug}/`;
+const categoryHref = (post: PostSummary) =>
+  `${postsPath(post.lang)}?category=${encodeURIComponent(post.category)}`;
+const tagHref = (post: PostSummary, tag: string) =>
+  `${postsPath(post.lang)}?tag=${encodeURIComponent(tag)}`;
 
 const deleteKey = (post: PostSummary) => `${post.lang}/${post.slug}`;
 
@@ -145,28 +155,74 @@ function confirmDelete(post: PostSummary) {
     <ul v-else class="admin-post-list">
       <li v-for="post in filtered" :key="`${post.lang}/${post.slug}`">
         <div class="admin-post-item">
-          <button
-            class="admin-post-row"
-            type="button"
-            @click="emit('edit', post)"
-          >
-            <span class="admin-post-main">
+          <div class="admin-post-row">
+            <div class="admin-post-main">
               <strong>{{ post.title }}</strong>
-              <span class="admin-post-slug"
+              <a
+                v-if="!post.draft"
+                class="admin-post-slug"
+                :href="postHref(post)"
+                target="_blank"
+                rel="noreferrer"
+                :title="`Open ${post.lang}/${post.slug} on the site`"
+                >{{ post.lang }}/{{ post.slug }}</a
+              >
+              <span
+                v-else
+                class="admin-post-slug"
+                title="Draft posts have no public page"
                 >{{ post.lang }}/{{ post.slug }}</span
               >
-            </span>
-            <span class="admin-post-meta">
-              <span
-                class="admin-badge"
-                :class="post.draft ? 'is-draft' : 'is-live'"
+              <div class="admin-post-meta">
+                <span
+                  class="admin-badge"
+                  :class="post.draft ? 'is-draft' : 'is-live'"
+                >
+                  {{ post.draft ? "Draft" : "Published" }}
+                </span>
+                <span>{{ post.date }}</span>
+                <a
+                  class="admin-post-category"
+                  :href="categoryHref(post)"
+                  target="_blank"
+                  rel="noreferrer"
+                  :aria-label="`View ${languageName(post.lang)} posts in category ${post.category}`"
+                  >{{ post.category }}</a
+                >
+              </div>
+              <div v-if="post.tags.length" class="admin-post-tags">
+                <a
+                  v-for="tag in post.tags"
+                  :key="tag"
+                  :href="tagHref(post, tag)"
+                  target="_blank"
+                  rel="noreferrer"
+                  :aria-label="`View ${languageName(post.lang)} posts tagged ${tag}`"
+                  ># {{ tag }}</a
+                >
+              </div>
+            </div>
+            <div class="admin-post-actions">
+              <button
+                class="admin-edit"
+                type="button"
+                :aria-label="`Edit post ${post.lang}/${post.slug}`"
+                @click="emit('edit', post)"
               >
-                {{ post.draft ? "Draft" : "Published" }}
-              </span>
-              <span>{{ post.date }}</span>
-              <span class="admin-post-category">{{ post.category }}</span>
-            </span>
-          </button>
+                <span class="icon-[lucide--pencil]" aria-hidden="true"></span>
+              </button>
+              <button
+                v-if="pendingDelete !== deleteKey(post)"
+                class="admin-trash"
+                type="button"
+                :disabled="deleting || loading"
+                :aria-label="`Delete post ${post.lang}/${post.slug}`"
+                @click="askDelete(post)"
+              >
+                <span class="icon-[lucide--trash-2]" aria-hidden="true"></span>
+              </button>
+            </div>
+          </div>
           <div
             v-if="pendingDelete === deleteKey(post)"
             class="admin-delete-confirm"
@@ -189,16 +245,6 @@ function confirmDelete(post: PostSummary) {
               Cancel
             </button>
           </div>
-          <button
-            v-else
-            class="admin-trash"
-            type="button"
-            :disabled="deleting || loading"
-            :aria-label="`Delete post ${post.lang}/${post.slug}`"
-            @click="askDelete(post)"
-          >
-            <span class="icon-[lucide--trash-2]" aria-hidden="true"></span>
-          </button>
         </div>
       </li>
     </ul>
@@ -309,22 +355,17 @@ function confirmDelete(post: PostSummary) {
   border-top: 1px solid var(--line);
 }
 .admin-post-item {
-  display: flex;
-  align-items: center;
-  gap: 4px;
+  display: block;
 }
-.admin-post-item .admin-post-row {
-  flex: 1;
-  min-width: 0;
-}
+.admin-edit,
 .admin-trash {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  align-self: stretch;
   flex-shrink: 0;
-  margin-right: 6px;
-  padding: 0 10px;
+  width: 34px;
+  height: 34px;
+  padding: 0;
   border: 0;
   border-radius: 6px;
   background: transparent;
@@ -332,10 +373,15 @@ function confirmDelete(post: PostSummary) {
   font-size: 16px;
   cursor: pointer;
 }
+.admin-edit:hover:not(:disabled) {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
 .admin-trash:hover:not(:disabled) {
   background: #fdf2f1;
   color: #b42318;
 }
+.admin-edit:disabled,
 .admin-trash:disabled {
   opacity: 0.5;
   cursor: not-allowed;
@@ -343,6 +389,12 @@ function confirmDelete(post: PostSummary) {
 :global(.dark) .admin-trash:hover:not(:disabled) {
   background: #2c211f;
   color: #ff9b8f;
+}
+.admin-post-actions {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 2px;
 }
 .admin-delete-confirm {
   display: flex;
@@ -389,22 +441,15 @@ function confirmDelete(post: PostSummary) {
 .admin-post-row {
   display: flex;
   width: 100%;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
   padding: 14px 16px;
-  border: 0;
-  background: transparent;
   color: var(--text);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.admin-post-row:hover {
-  background: var(--surface);
 }
 .admin-post-main {
   display: grid;
+  flex: 1;
   gap: 3px;
   min-width: 0;
 }
@@ -416,9 +461,15 @@ function confirmDelete(post: PostSummary) {
   white-space: nowrap;
 }
 .admin-post-slug {
+  justify-self: start;
   color: var(--muted);
   font-family: var(--font-mono);
   font-size: 12px;
+  text-decoration: none;
+}
+a.admin-post-slug:hover {
+  color: var(--accent);
+  text-decoration: underline;
 }
 .admin-post-meta {
   display: flex;
@@ -442,7 +493,35 @@ function confirmDelete(post: PostSummary) {
   color: var(--accent);
 }
 .admin-post-category {
+  color: inherit;
   text-transform: capitalize;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--muted) 40%, transparent);
+  text-underline-offset: 2px;
+}
+.admin-post-category:hover {
+  color: var(--accent);
+}
+.admin-post-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin-top: 2px;
+  font-size: 12px;
+}
+.admin-post-tags a {
+  color: var(--muted);
+  text-decoration: none;
+}
+.admin-post-tags a:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+.admin-post-row a:focus-visible,
+.admin-edit:focus-visible,
+.admin-trash:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 .admin-hint,
 .admin-empty {
@@ -470,9 +549,11 @@ function confirmDelete(post: PostSummary) {
 }
 @media (max-width: 640px) {
   .admin-post-row {
-    align-items: flex-start;
     flex-direction: column;
-    gap: 8px;
+    gap: 10px;
+  }
+  .admin-post-actions {
+    align-self: flex-end;
   }
 }
 </style>
