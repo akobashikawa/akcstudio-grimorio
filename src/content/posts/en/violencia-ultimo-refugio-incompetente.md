@@ -7,8 +7,9 @@ category: notes
 tags:
   - SciFi
   - Thinking
-  - Asimov
+  - asimov
 featured: false
+draft: false
 ---
 ![Violence is the last refuge of the incompetent](/covers/asimov.webp)
 

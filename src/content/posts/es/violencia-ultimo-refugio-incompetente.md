@@ -7,8 +7,9 @@ category: notes
 tags:
   - SciFi
   - Thinking
-  - Asimov
+  - asimov
 featured: false
+draft: false
 ---
 ![La violencia es el último recurso del incompetente](/covers/asimov.webp)
 

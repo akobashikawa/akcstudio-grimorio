@@ -8,7 +8,7 @@ category: notes
 tags:
   - SciFi
   - Thinking
-  - Asimov
+  - asimov
 featured: false
 draft: false
 ---
