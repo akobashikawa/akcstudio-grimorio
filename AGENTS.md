@@ -8,6 +8,13 @@ astro dev --background
 
 Manage the background server with `astro dev stop`, `astro dev status`, and `astro dev logs`.
 
+## Testing (Playwright)
+
+- Run tests strictly via CLI (`pnpm exec playwright test <archivo.spec.ts>`) rather than opening interactive browser tools.
+- Because `playwright.config.ts` serves the built output via `astro preview`, run `pnpm build` first if you modified pages or components, and stop any unused `astro dev --background` process to save RAM.
+- Inspect the UI using accessibility/text snapshots or targeted `data-testid` / role locators. Do NOT take screenshots or dump full `<body>` HTML unless explicitly asked to debug CSS or layout.
+- Run mobile tests (`TEST_MOBILE=1 pnpm exec playwright test`) only when working on responsive layouts.
+
 ## Documentation
 
 Full documentation: https://docs.astro.build

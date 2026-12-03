@@ -1,21 +1,39 @@
 import { defineConfig, devices } from "@playwright/test";
 
+const customBrowser = process.env.PLAYWRIGHT_EXECUTABLE_PATH
+  ? { executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH }
+  : process.env.PLAYWRIGHT_CHANNEL
+    ? { channel: process.env.PLAYWRIGHT_CHANNEL }
+    : {};
+
+// Si no estamos abriendo el navegador visible (--headed), limpiamos variables gráficas
+// para que Chromium use su reloj interno y no congele requestAnimationFrame
+if (!process.argv.includes("--headed")) {
+  delete process.env.DISPLAY;
+  delete process.env.WAYLAND_DISPLAY;
+}
+
 export default defineConfig({
   testDir: "./tests",
-  fullyParallel: true,
+  fullyParallel: false,
   forbidOnly: Boolean(process.env.CI),
-  workers: 3,
+  workers: 1,
   retries: process.env.CI ? 2 : 0,
   reporter: "list",
   use: {
     baseURL: "http://127.0.0.1:4173",
-    trace: "retain-on-failure",
+    trace: process.env.CI ? "on-first-retry" : "off",
     screenshot: "only-on-failure",
-    launchOptions: process.env.PLAYWRIGHT_EXECUTABLE_PATH
-      ? { executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH }
-      : process.env.PLAYWRIGHT_CHANNEL
-        ? { channel: process.env.PLAYWRIGHT_CHANNEL }
-        : {},
+    video: "off",
+    launchOptions: {
+      ...customBrowser,
+      args: [
+        "--disable-dev-shm-usage",
+        "--disable-gpu",
+        "--disable-extensions",
+        "--disable-background-networking",
+      ],
+    },
   },
   projects: [
     {
@@ -25,15 +43,22 @@ export default defineConfig({
         viewport: { width: 1440, height: 1000 },
       },
     },
-    {
-      name: "mobile",
-      use: { ...devices["iPhone 13"], defaultBrowserType: "chromium" },
-    },
+    ...(process.env.CI || process.env.TEST_MOBILE
+      ? [
+          {
+            name: "mobile",
+            use: {
+              ...devices["iPhone 13"],
+              defaultBrowserType: "chromium" as const,
+            },
+          },
+        ]
+      : []),
   ],
   webServer: {
     command: "pnpm exec astro preview --host 127.0.0.1 --port 4173",
     url: "http://127.0.0.1:4173",
-    reuseExistingServer: false,
+    reuseExistingServer: !process.env.CI,
     timeout: 30000,
   },
 });
