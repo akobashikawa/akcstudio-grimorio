@@ -6,7 +6,7 @@ lang: en
 category: notes
 tags:
   - astro
-  - Blogging
+  - blog
 featured: true
 draft: false
 ---
