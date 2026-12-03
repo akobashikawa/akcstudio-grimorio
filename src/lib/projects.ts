@@ -5,7 +5,8 @@ import {
   type ProjectStatus,
   type ProjectTemplate,
 } from "../data/project-options";
-import { localizePath, type Language } from "../i18n";
+import { languages, localizePath, type Language } from "../i18n";
+import type { PostSummary } from "./posts";
 
 export type ProjectSummary = {
   id: string;
@@ -84,4 +85,25 @@ export function getProjectId(project: CollectionEntry<"projects">): string {
 
 export function projectPath(lang: Language, id: string): string {
   return `${localizePath(lang, "/projects/")}${id}/`;
+}
+
+// Languages that have a published project with this id (slug).
+export async function getProjectLanguages(id: string): Promise<Language[]> {
+  const available = await Promise.all(
+    languages.map(async (lang) =>
+      (await getProjectEntries(lang)).some(
+        (project) => getProjectId(project) === id,
+      )
+        ? lang
+        : undefined,
+    ),
+  );
+  return available.filter((lang): lang is Language => lang !== undefined);
+}
+
+export function relatedPosts(
+  posts: PostSummary[],
+  projectId: string,
+): PostSummary[] {
+  return posts.filter((post) => post.project === projectId);
 }

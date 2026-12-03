@@ -33,6 +33,13 @@ const posts = defineCollection({
       (value) => (typeof value === "string" ? normalizeCategory(value) : value),
       z.enum(categoryNames),
     ),
+    // Optional slug of the project/product/service this article belongs to.
+    // Edited in Pages CMS or frontmatter; the custom admin keeps it as an extra.
+    project: z.preprocess(
+      (value) =>
+        typeof value === "string" && value.trim() === "" ? undefined : value,
+      z.string().trim().optional(),
+    ),
     // Editors (Pages CMS) may omit the field when empty; [] keeps the build green.
     tags: z.array(z.string().trim().min(1)).default([]),
     featured: z.boolean().default(false),

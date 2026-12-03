@@ -8,6 +8,7 @@ export type PostSummary = {
   description: string;
   date: string;
   category: Category;
+  project?: string;
   tags: string[];
   featured: boolean;
   minutes: number;

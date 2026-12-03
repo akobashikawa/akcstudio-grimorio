@@ -137,6 +137,11 @@
   "projects.status.archived": "Archivado",
   "projects.visit": "Visitar",
   "projects.repo": "Repositorio",
+  "projects.related": "Posts relacionados",
+  "projects.relatedCount": "{count} posts",
+  "projects.relatedCount.one": "{count} post",
+  "projects.relatedEmpty": "Todavía no hay posts relacionados.",
+  "projects.readPost": "Leer post",
   "projects.back": "Volver a proyectos",
   "projects.empty": "Todavía no hay proyectos.",
   "meta.projectsDescription": "Proyectos de {name}: cosas que he construido y comparto."
