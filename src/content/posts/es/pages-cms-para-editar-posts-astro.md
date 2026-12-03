@@ -6,7 +6,7 @@ updated: 2026-11-25
 lang: es
 category: guides
 tags:
-  - Astro
+  - astro
   - GitHub
   - CMS
 featured: false

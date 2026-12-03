@@ -5,9 +5,10 @@ date: 2026-11-22
 lang: en
 category: notes
 tags:
-  - Astro
+  - astro
   - Blogging
 featured: true
+draft: false
 ---
 This is a place where I gather notes I have published. Covering programming as well as various other topics such as science, stories, personal development, and tarot.
 
