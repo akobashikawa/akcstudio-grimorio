@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { nextTick, onMounted, reactive, ref } from "vue";
+import { localizePath } from "../../i18n";
 import type { Category } from "../../data/post-options";
 import type { AdminRepoConfig } from "../../lib/admin-config";
 import {
@@ -54,6 +55,8 @@ const conflict = ref(false);
 const savedMessage = ref("");
 const errors = ref<FrontmatterErrors>({});
 const bodyMode = ref<"write" | "preview">("write");
+
+const postHref = `${localizePath(props.post.lang, "/posts/")}${props.post.slug}/`;
 
 function errorMessage(reason: unknown): string {
   if (reason instanceof GithubApiError) {
@@ -222,7 +225,18 @@ async function save() {
   <section class="admin-editor" aria-labelledby="admin-editor-title">
     <div class="admin-editor-head">
       <div>
-        <p class="admin-eyebrow">{{ post.lang }}/{{ post.slug }}</p>
+        <a
+          v-if="!post.draft"
+          class="admin-eyebrow"
+          :href="postHref"
+          target="_blank"
+          rel="noreferrer"
+        >
+          {{ post.lang }}/{{ post.slug }}
+        </a>
+        <p v-else class="admin-eyebrow" title="Draft posts have no public page">
+          {{ post.lang }}/{{ post.slug }}
+        </p>
         <h2 id="admin-editor-title">Edit post</h2>
       </div>
       <button class="btn secondary" type="button" @click="emit('back')">
@@ -425,11 +439,15 @@ async function save() {
   gap: 12px;
 }
 .admin-eyebrow {
+  display: inline-block;
   margin: 0 0 6px;
   color: var(--accent);
   font-family: var(--font-mono);
   font-size: 12px;
-  text-transform: uppercase;
+  text-decoration: none;
+}
+.admin-eyebrow:hover {
+  text-decoration: underline;
 }
 .admin-editor-head h2 {
   margin: 0;
