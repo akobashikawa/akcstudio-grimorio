@@ -8,7 +8,7 @@ lang: es
 category: guides
 tags:
   - devops
-  - github-apps
+  - github
   - vercel
   - neon
   - pages-cms
