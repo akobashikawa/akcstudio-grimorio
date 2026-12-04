@@ -3,6 +3,7 @@ title: Curso OpenCode en Devtalles
 description: 'Estudiando el curso "OpenCode: Guía completa para desarrolladores
   de software".'
 date: 2026-12-04
+updated: 2026-12-04
 lang: es
 kind: project
 status: active
@@ -11,6 +12,7 @@ tech:
   - OpenCode
 tags:
   - opencode, ss
+  - ssd
 featured: false
 draft: false
 ---
