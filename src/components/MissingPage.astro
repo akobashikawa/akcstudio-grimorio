@@ -75,8 +75,10 @@ const missingPostIndexJson = JSON.stringify(missingPostIndex).replace(
 
 <script>
   import { ADMIN_STORAGE_KEYS } from "../lib/admin-config";
+  import { defaultLanguage, languages } from "../i18n/locales.js";
+  import { parsePath } from "../i18n/routing.js";
 
-  const POST_PATH = /^\/(?:(es)\/)?posts\/([a-z0-9]+(?:-[a-z0-9]+)*)$/;
+  const POST_PATH = /^\/posts\/([a-z0-9]+(?:-[a-z0-9]+)*)$/;
 
   const indexElement = document.getElementById("missing-post-index");
   const block = document.getElementById("missing-post-cta");
@@ -89,12 +91,14 @@ const missingPostIndexJson = JSON.stringify(missingPostIndex).replace(
         string[]
       >;
       const path = window.location.pathname.replace(/\/+$/, "");
-      const match = POST_PATH.exec(path);
+      const { locale, route } = parsePath(path);
+      const match = POST_PATH.exec(route);
 
       if (match) {
-        const lang = match[1] === "es" ? "es" : "en";
-        const other = lang === "en" ? "es" : "en";
-        const slug = match[2];
+        const lang = locale ?? defaultLanguage;
+        const other =
+          languages.find((candidate) => candidate !== lang) ?? defaultLanguage;
+        const slug = match[1];
         let signedIn = false;
         try {
           signedIn = localStorage.getItem(ADMIN_STORAGE_KEYS.signedIn) === "1";
@@ -127,11 +131,12 @@ const missingPostIndexJson = JSON.stringify(missingPostIndex).replace(
 
   if (archiveBlock && archiveLink && oldSite && (!block || block.hidden)) {
     const { pathname, search, hash } = window.location;
-    const is404Route = /^\/(?:es\/)?404\/?$/.test(pathname);
+    const { route } = parsePath(pathname);
+    const is404Route = /^\/404\/?$/.test(route);
     const targetUrl =
-      !pathname || pathname === "/" || is404Route
+      !route || route === "/" || is404Route
         ? `${oldSite}/`
-        : `${oldSite}${pathname}${search}${hash}`;
+        : `${oldSite}${route}${search}${hash}`;
 
     archiveLink.setAttribute("href", targetUrl);
     archiveBlock.hidden = false;

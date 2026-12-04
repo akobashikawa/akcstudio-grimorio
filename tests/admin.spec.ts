@@ -417,7 +417,7 @@ test("The tag counts link to the public list in each language", async ({
       name: "View English posts tagged Astro",
       exact: true,
     }),
-  ).toHaveAttribute("href", "/posts/?tag=Astro");
+  ).toHaveAttribute("href", "/en/posts/?tag=Astro");
   await expect(
     astro.getByRole("link", {
       name: "View Spanish posts tagged Astro",
@@ -446,7 +446,7 @@ test("The tag counts link to the public list in each language", async ({
       name: "View English posts tagged IA, ética",
       exact: true,
     }),
-  ).toHaveAttribute("href", "/posts/?tag=IA%2C%20%C3%A9tica");
+  ).toHaveAttribute("href", "/en/posts/?tag=IA%2C%20%C3%A9tica");
   await expect(
     ethics.getByRole("link", {
       name: "View Spanish posts tagged IA, ética",
@@ -943,7 +943,7 @@ test("404 points anonymous readers to the previous site", async ({ page }) => {
   await expect(page.locator("#old-archive-cta")).toBeVisible();
   await expect(page.locator("#old-archive-link")).toHaveAttribute(
     "href",
-    "https://old.akcstudio.com/es/posts/only-in-english/",
+    "https://old.akcstudio.com/posts/only-in-english/",
   );
 });
 
@@ -1142,7 +1142,7 @@ test("Editor header links to the public post in its language", async ({
 
   await page.getByRole("button", { name: "Edit post en/welcome" }).click();
   const englishLink = page.getByRole("link", { name: "en/welcome" });
-  await expect(englishLink).toHaveAttribute("href", "/posts/welcome/");
+  await expect(englishLink).toHaveAttribute("href", "/en/posts/welcome/");
   await expect(englishLink).toHaveAttribute("target", "_blank");
 
   await page.getByRole("button", { name: "Back to posts" }).first().click();
@@ -1159,14 +1159,14 @@ test("List links a post to its public page, category and tags", async ({
 
   const row = page.getByRole("listitem").filter({ hasText: "Welcome" });
   const postLink = row.getByRole("link", { name: "en/welcome", exact: true });
-  await expect(postLink).toHaveAttribute("href", "/posts/welcome/");
+  await expect(postLink).toHaveAttribute("href", "/en/posts/welcome/");
   await expect(postLink).toHaveAttribute("target", "_blank");
   await expect(
     row.getByRole("link", { name: "View English posts in category notes" }),
-  ).toHaveAttribute("href", "/posts/?category=notes");
+  ).toHaveAttribute("href", "/en/posts/?category=notes");
   await expect(
     row.getByRole("link", { name: "View English posts tagged Astro" }),
-  ).toHaveAttribute("href", "/posts/?tag=Astro");
+  ).toHaveAttribute("href", "/en/posts/?tag=Astro");
   await expect(
     row.getByRole("button", { name: "Edit post en/welcome" }),
   ).toBeVisible();

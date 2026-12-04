@@ -7,7 +7,7 @@ import {
   projectStatuses,
   projectTemplates,
 } from "./data/project-options";
-import { defaultLanguage, languages } from "./i18n";
+import { languages } from "./i18n";
 
 const optionalText = z.preprocess(
   (value) =>
@@ -28,7 +28,7 @@ const posts = defineCollection({
     date: z.coerce.date(),
     // Optional: set when you revise a post so search engines see the update.
     updated: z.coerce.date().optional(),
-    lang: z.enum(languages).default(defaultLanguage),
+    lang: z.enum(languages),
     category: z.preprocess(
       (value) => (typeof value === "string" ? normalizeCategory(value) : value),
       z.enum(categoryNames),
@@ -54,7 +54,7 @@ const projects = defineCollection({
     description: z.string().trim().min(1),
     date: z.coerce.date(),
     updated: z.coerce.date().optional(),
-    lang: z.enum(languages).default(defaultLanguage),
+    lang: z.enum(languages),
     kind: z.enum(projectKinds).default("project"),
     status: z.enum(projectStatuses).default("active"),
     template: z.enum(projectTemplates).optional(),

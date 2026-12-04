@@ -60,6 +60,9 @@ export default defineConfig({
     command: "pnpm exec astro preview --host 127.0.0.1 --port 4173",
     url: "http://127.0.0.1:4173",
     reuseExistingServer: !process.env.CI,
+    // Astro auto-backgrounds `preview` when it detects an agent; Playwright
+    // expects the process to stay attached to the webServer lifecycle.
+    env: { ASTRO_PREVIEW_BACKGROUND: "0" },
     timeout: 30000,
   },
 });

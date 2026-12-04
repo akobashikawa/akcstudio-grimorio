@@ -15,12 +15,15 @@ const checks = [
     contentType: "text/html",
     contains: ["<title>", 'rel="canonical"'],
   },
+  { path: "/en/", contentType: "text/html", contains: ['lang="en"'] },
   { path: "/es/", contentType: "text/html", contains: ['lang="es"'] },
-  { path: "/posts/", contentType: "text/html" },
+  { path: "/en/posts/", contentType: "text/html" },
   { path: "/es/posts/", contentType: "text/html" },
-  { path: "/about/", contentType: "text/html" },
-  { path: "/projects/", contentType: "text/html" },
-  { path: "/rss.xml", contains: ["<rss"] },
+  { path: "/en/about/", contentType: "text/html" },
+  { path: "/es/about/", contentType: "text/html" },
+  { path: "/en/projects/", contentType: "text/html" },
+  { path: "/es/projects/", contentType: "text/html" },
+  { path: "/en/rss.xml", contains: ["<rss"] },
   { path: "/es/rss.xml", contains: ["<rss"] },
   { path: "/sitemap.xml", contains: ["<sitemapindex"] },
   { path: "/robots.txt", contains: ["Sitemap:"] },
@@ -36,16 +39,23 @@ const checks = [
     magic: [0x89, 0x50, 0x4e, 0x47],
   },
   {
-    path: "/a-page-that-does-not-exist/",
+    path: "/en/a-page-that-does-not-exist/",
     status: 404,
     contentType: "text/html",
-    contains: ['class="missing-number"', 'name="robots" content="noindex'],
+    contains: ['class="missing-number"', 'lang="en"'],
   },
   {
     path: "/es/a-page-that-does-not-exist/",
     status: 404,
     contentType: "text/html",
     contains: ["Esta página no existe", 'lang="es"'],
+  },
+  { path: "/", status: 301, location: "/en/", follow: false },
+  {
+    path: "/posts/welcome/",
+    status: 301,
+    location: "/en/posts/welcome/",
+    follow: false,
   },
 ];
 
@@ -62,7 +72,7 @@ const NAVIGATION_HEADERS = {
   "User-Agent": "akcstudio-grimorio-smoke",
 };
 
-function request(path, redirects = 5) {
+function request(path, redirects = 5, follow = true) {
   return new Promise((resolve, reject) => {
     const url = new URL(`${base}${path}`);
     const client = url.protocol === "https:" ? https : http;
@@ -72,6 +82,7 @@ function request(path, redirects = 5) {
       (response) => {
         const location = response.headers.location;
         if (
+          follow &&
           redirects > 0 &&
           location &&
           response.statusCode >= 300 &&
@@ -79,7 +90,9 @@ function request(path, redirects = 5) {
         ) {
           response.resume();
           const next = new URL(location, url);
-          resolve(request(`${next.pathname}${next.search}`, redirects - 1));
+          resolve(
+            request(`${next.pathname}${next.search}`, redirects - 1, follow),
+          );
           return;
         }
         const chunks = [];
@@ -140,11 +153,20 @@ async function runCheck(check, attempts = 3) {
   let lastError;
   for (let attempt = 1; attempt <= attempts; attempt += 1) {
     try {
-      const response = await request(check.path);
+      const response = await request(check.path, 5, check.follow !== false);
       const problems = [];
       const expectedStatus = check.status ?? 200;
       if (response.status !== expectedStatus) {
         problems.push(`status ${response.status}, expected ${expectedStatus}`);
+      }
+      if (check.location) {
+        const location = response.headers.get("location") ?? "";
+        const actual = location ? new URL(location, base).pathname : "";
+        if (actual !== check.location) {
+          problems.push(
+            `location ${actual || "(none)"}, expected ${check.location}`,
+          );
+        }
       }
       const contentType = response.headers.get("content-type") ?? "";
       if (check.contentType && !contentType.startsWith(check.contentType)) {

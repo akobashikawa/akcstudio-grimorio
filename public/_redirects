@@ -1,0 +1,13 @@
+# Former default-language URLs now live under /en/. Keep them working.
+/            /en/              301
+/en          /en/              301
+/es          /es/              301
+/about       /en/about/        301
+/about/      /en/about/        301
+/posts       /en/posts/        301
+/posts/      /en/posts/        301
+/posts/*     /en/posts/:splat  301
+/projects    /en/projects/     301
+/projects/   /en/projects/     301
+/projects/*  /en/projects/:splat 301
+/rss.xml     /en/rss.xml       301

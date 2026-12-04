@@ -1,9 +1,16 @@
 import { test, expect } from "@playwright/test";
-import { languages, ogLocales, translate, useTranslations } from "../src/i18n";
+import {
+  languages,
+  localizePath,
+  ogLocales,
+  translate,
+  useTranslations,
+} from "../src/i18n";
 import settings from "../src/site.config.json" with { type: "json" };
 import { busiestMonth, countBy, PAGE_SIZE, publishedPosts } from "./posts";
 
 const language = "en";
+const en = (path: string) => localizePath(language, path);
 const t = useTranslations(language);
 const posts = publishedPosts(language);
 const writingWithMarkdown = posts.find(
@@ -62,7 +69,7 @@ const EXPECTED_TOKENS = {
 
 test("Home categories and URL state after reload", async ({ page }) => {
   const categoryCounts = countBy(posts, (post) => post.category);
-  await page.goto("/");
+  await page.goto(en("/"));
   await expect(page.locator(".post-feed")).toHaveAttribute(
     "data-ready",
     "true",
@@ -92,7 +99,7 @@ test("Home categories and URL state after reload", async ({ page }) => {
 test("Generic list covers carry the category tone and icon", async ({
   page,
 }) => {
-  await page.goto("/posts/?category=guides");
+  await page.goto(en("/posts/?category=guides"));
   await expect(page.locator(".post-feed")).toHaveAttribute(
     "data-ready",
     "true",
@@ -179,15 +186,15 @@ test("Tags, month archives, and an unknown category", async ({ page }) => {
   const tag = "Markdown";
   const tagCount = posts.filter((post) => post.tags.includes(tag)).length;
   const { month, count: monthCount } = busiestMonth(posts);
-  await page.goto(`/posts/?tag=${tag}`);
+  await page.goto(en(`/posts/?tag=${tag}`));
   await expect(page.locator(".post-card")).toHaveCount(tagCount);
-  await page.goto(`/posts/?month=${month}`);
+  await page.goto(en(`/posts/?month=${month}`));
   // A busy month can exceed one page; page 1 shows at most PAGE_SIZE cards.
   await expect(page.locator(".post-card")).toHaveCount(
     Math.min(monthCount, PAGE_SIZE),
   );
   await expect(page.locator(".filter-summary")).toContainText(month);
-  await page.goto("/posts/?category=missing&page=-5");
+  await page.goto(en("/posts/?category=missing&page=-5"));
   await expect(page.getByText(t("post.emptyTitle"))).toBeVisible();
   await page.getByRole("button", { name: t("post.viewAll") }).click();
   await expect(page.locator(".post-card")).toHaveCount(
@@ -207,7 +214,7 @@ test("The Spanish list filters by tag", async ({ page }) => {
 });
 
 test("Search, empty results, and focus restoration", async ({ page }) => {
-  await page.goto("/");
+  await page.goto(en("/"));
   await expect(page.locator(".post-feed")).toHaveAttribute(
     "data-ready",
     "true",
@@ -241,7 +248,7 @@ test("Search, empty results, and focus restoration", async ({ page }) => {
 });
 
 test("Theme persistence across reloads and pages", async ({ page }) => {
-  await page.goto("/");
+  await page.goto(en("/"));
   await expect(page.locator(".post-feed")).toHaveAttribute(
     "data-ready",
     "true",
@@ -251,7 +258,7 @@ test("Theme persistence across reloads and pages", async ({ page }) => {
   await expect(page.locator("html")).toHaveCSS("filter", "none");
   await page.reload();
   await expect(page.locator("html")).toHaveClass(/dark/);
-  await page.goto("/about/");
+  await page.goto(en("/about/"));
   await expect(page.locator("html")).toHaveClass(/dark/);
   await page.getByRole("button", { name: t("nav.light") }).click();
   await expect(page.locator("html")).not.toHaveClass(/dark/);
@@ -274,7 +281,7 @@ test("Blocked storage: themes still switch without errors", async ({
       },
     });
   });
-  await page.goto("/");
+  await page.goto(en("/"));
   await expect(page.locator(".post-feed")).toHaveAttribute(
     "data-ready",
     "true",
@@ -288,7 +295,7 @@ test("Article contents, code blocks, and adjacent posts", async ({
   page,
   isMobile,
 }) => {
-  await page.goto(`/posts/${writingWithMarkdown.slug}/`);
+  await page.goto(en(`/posts/${writingWithMarkdown.slug}/`));
   await expect(page.locator(".article-header h1")).toContainText("Markdown");
   await expect(page.locator("#article-body h2")).toHaveCount(
     writingWithMarkdown.headings,
@@ -321,7 +328,7 @@ test("Mermaid diagrams render, toggle their source, and follow the theme", async
 }) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.goto(`/posts/${cmsPost.slug}/`);
+  await page.goto(en(`/posts/${cmsPost.slug}/`));
   await expect(
     page.locator('figure[data-mermaid-state="rendered"]'),
   ).toHaveCount(cmsPost.diagrams, { timeout: 15_000 });
@@ -446,7 +453,7 @@ test("An implausible Mermaid layout falls back to the source", async ({
   );
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.goto(`/posts/${cmsPost.slug}/`);
+  await page.goto(en(`/posts/${cmsPost.slug}/`));
   await expect(page.locator('figure[data-mermaid-state="error"]')).toHaveCount(
     cmsPost.diagrams,
     { timeout: 15_000 },
@@ -465,7 +472,7 @@ test("An implausible Mermaid layout falls back to the source", async ({
 test("Diagram canvases pan by dragging", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.goto(`/posts/${cmsPost.slug}/`);
+  await page.goto(en(`/posts/${cmsPost.slug}/`));
   await expect(
     page.locator('figure[data-mermaid-state="rendered"]'),
   ).toHaveCount(cmsPost.diagrams, { timeout: 15_000 });
@@ -508,7 +515,7 @@ test("Diagram canvases pan by dragging", async ({ page }) => {
 test("Diagrams that fit do not pan; scrollable ones respond to keys", async ({
   page,
 }) => {
-  await page.goto("/posts/writing-with-markdown/");
+  await page.goto(en("/posts/writing-with-markdown/"));
   await expect(
     page.locator('figure[data-mermaid-state="rendered"]'),
   ).toHaveCount(writingWithMarkdown.diagrams, { timeout: 15_000 });
@@ -572,7 +579,7 @@ test("A shifted viewBox is re-derived from the rendered content", async ({
       ].join("\n"),
     }),
   );
-  await page.goto(`/posts/${cmsPost.slug}/`);
+  await page.goto(en(`/posts/${cmsPost.slug}/`));
   await expect(
     page.locator('figure[data-mermaid-state="rendered"]'),
   ).toHaveCount(cmsPost.diagrams, { timeout: 15_000 });
@@ -616,8 +623,8 @@ test("The Mermaid engine is not requested on pages without diagrams", async ({
   page.on("request", (request) => {
     if (engine.test(request.url())) requests.push(request.url());
   });
-  await page.goto("/posts/welcome/");
-  await page.goto("/about/");
+  await page.goto(en("/posts/welcome/"));
+  await page.goto(en("/about/"));
   expect(requests).toEqual([]);
 });
 
@@ -625,11 +632,11 @@ test("Posts without an outline hide the table of contents", async ({
   page,
 }) => {
   const withoutOutline = posts.find((post) => post.headings === 0)!;
-  await page.goto(`/posts/${withoutOutline.slug}/`);
+  await page.goto(en(`/posts/${withoutOutline.slug}/`));
   await expect(page.locator(".toc")).toHaveCount(0);
   await expect(page.locator(".mobile-toc")).toHaveCount(0);
 
-  await page.goto(`/posts/${writingWithMarkdown.slug}/`);
+  await page.goto(en(`/posts/${writingWithMarkdown.slug}/`));
   await expect(page.locator(".toc")).toHaveCount(1);
   await expect(page.locator(".mobile-toc")).toHaveCount(1);
 });
@@ -647,7 +654,7 @@ test("Page layouts, assets, and browser errors", async ({ page, isMobile }) => {
     "/about/",
     "/posts/writing-with-markdown/",
     `/posts/${cmsPost.slug}/`,
-  ]) {
+  ].map((path) => en(path))) {
     const response = await page.goto(path);
     expect(response?.status()).toBe(200);
     await page.evaluate(() => document.fonts.ready);
@@ -705,12 +712,12 @@ test("Page layouts, assets, and browser errors", async ({ page, isMobile }) => {
 });
 
 test("Sitemap, RSS, and 404", async ({ page, request }) => {
-  const feed = await request.get("/rss.xml");
+  const feed = await request.get("/en/rss.xml");
   expect(feed.status()).toBe(200);
   expect((await feed.text()).match(/<item>/g)).toHaveLength(posts.length);
   expect((await request.get("/sitemap.xml")).status()).toBe(200);
   expect(await (await request.get("/robots.txt")).text()).toContain("Sitemap:");
-  const response = await page.goto("/a-page-that-does-not-exist/");
+  const response = await page.goto(en("/a-page-that-does-not-exist/"));
   expect(response?.status()).toBe(404);
   await expect(page.getByText(t("error.heading"))).toBeVisible();
 });
@@ -720,13 +727,13 @@ test("SEO metadata, official sitemap, and RSS consistency", async ({
   request,
 }) => {
   await page.goto(
-    "/posts/writing-with-markdown/?tracking=example#article-body",
+    en("/posts/writing-with-markdown/?tracking=example#article-body"),
   );
   await expect(page.locator("h1")).toHaveCount(1);
   const canonical = await page
     .locator('link[rel="canonical"]')
     .getAttribute("href");
-  expect(canonical).toMatch(/\/posts\/writing-with-markdown\/$/);
+  expect(canonical).toMatch(/\/en\/posts\/writing-with-markdown\/$/);
   await expect(page.locator('meta[property="og:url"]')).toHaveAttribute(
     "content",
     canonical!,
@@ -765,7 +772,7 @@ test("SEO metadata, official sitemap, and RSS consistency", async ({
     expect((await request.get(new URL(url).pathname)).status()).toBe(200);
   }
   expect((await request.get("/sitemap-index.xml")).status()).toBe(200);
-  const feed = await request.get("/rss.xml");
+  const feed = await request.get("/en/rss.xml");
   const feedInfo = await page.evaluate(
     (source) => {
       const doc = new DOMParser().parseFromString(source, "application/xml");
@@ -780,7 +787,7 @@ test("SEO metadata, official sitemap, and RSS consistency", async ({
   );
   expect(feedInfo.errors).toBe(0);
   expect(feedInfo.links).toHaveLength(posts.length);
-  await page.goto("/a-page-that-does-not-exist/");
+  await page.goto(en("/a-page-that-does-not-exist/"));
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute(
     "content",
     "noindex, follow",
@@ -788,7 +795,7 @@ test("SEO metadata, official sitemap, and RSS consistency", async ({
 });
 
 test("Dark theme keeps full contrast", async ({ page }) => {
-  await page.goto("/");
+  await page.goto(en("/"));
   await expect(page.locator(".post-feed")).toHaveAttribute(
     "data-ready",
     "true",
@@ -806,7 +813,7 @@ test("Reading all posts without JavaScript", async ({ browser, baseURL }) => {
   });
   try {
     const page = await context.newPage();
-    await page.goto("/");
+    await page.goto(en("/"));
     const fallback = page.getByRole("region", {
       name: t("post.all"),
       exact: true,
@@ -815,7 +822,7 @@ test("Reading all posts without JavaScript", async ({ browser, baseURL }) => {
     await fallback.getByRole("link").last().click();
     await expect(page.locator("#article-body")).toBeVisible();
     // Mermaid diagrams keep their fenced source without JavaScript.
-    await page.goto(`/posts/${cmsPost.slug}/`);
+    await page.goto(en(`/posts/${cmsPost.slug}/`));
     await expect(
       page.locator("pre code.language-mermaid").first(),
     ).toBeVisible();
@@ -839,7 +846,7 @@ test("Configured language, localized search, metadata, and local fonts", async (
     if (/hydration.*mismatch/i.test(message.text()))
       hydrationWarnings.push(message.text());
   });
-  await page.goto("/");
+  await page.goto(en("/"));
   await expect(page.locator(".post-feed")).toHaveAttribute(
     "data-ready",
     "true",
@@ -882,13 +889,13 @@ test("Configured language, localized search, metadata, and local fonts", async (
   expect(
     fonts.every((url) => new URL(url).origin === new URL(page.url()).origin),
   ).toBe(true);
-  await page.goto(`/posts/${writingWithMarkdown.slug}/`);
+  await page.goto(en(`/posts/${writingWithMarkdown.slug}/`));
   await expect(page.locator("#article-body h2").first()).toHaveCSS(
     "font-family",
     new RegExp(family),
   );
 
-  const rss = await (await request.get("/rss.xml")).text();
+  const rss = await (await request.get("/en/rss.xml")).text();
   const feedInfo = await page.evaluate((source) => {
     const xml = new DOMParser().parseFromString(source, "application/xml");
     return {
@@ -905,16 +912,16 @@ test("Configured language, localized search, metadata, and local fonts", async (
 
 test("Spanish routes and the language switch", async ({ page, request }) => {
   const es = (key: Parameters<typeof t>[0]) => translate("es", key);
-  await page.goto("/posts/welcome/");
+  await page.goto(en("/posts/welcome/"));
   await expect(
     page.locator('link[rel="alternate"][hreflang="en"]'),
-  ).toHaveAttribute("href", /\/posts\/welcome\/$/);
+  ).toHaveAttribute("href", /\/en\/posts\/welcome\/$/);
   await expect(
     page.locator('link[rel="alternate"][hreflang="es"]'),
   ).toHaveAttribute("href", /\/es\/posts\/welcome\/$/);
   await expect(
     page.locator('link[rel="alternate"][hreflang="x-default"]'),
-  ).toHaveAttribute("href", /\/posts\/welcome\/$/);
+  ).toHaveAttribute("href", /\/en\/posts\/welcome\/$/);
   const switchToSpanish = page.getByRole("link", { name: t("nav.language") });
   await expect(switchToSpanish).toHaveAttribute("href", "/es/posts/welcome/");
   await switchToSpanish.click();
@@ -923,13 +930,13 @@ test("Spanish routes and the language switch", async ({ page, request }) => {
   await expect(page.locator(".article-header h1")).toContainText("Bienvenido");
   await expect(
     page.locator('link[rel="alternate"][hreflang="en"]'),
-  ).toHaveAttribute("href", /\/posts\/welcome\/$/);
+  ).toHaveAttribute("href", /\/en\/posts\/welcome\/$/);
   await expect(
     page.locator('link[rel="alternate"][hreflang="es"]'),
   ).toHaveAttribute("href", /\/es\/posts\/welcome\/$/);
   await expect(
     page.locator('link[rel="alternate"][hreflang="x-default"]'),
-  ).toHaveAttribute("href", /\/posts\/welcome\/$/);
+  ).toHaveAttribute("href", /\/en\/posts\/welcome\/$/);
   await page.getByRole("link", { name: es("article.back") }).click();
   await expect(page).toHaveURL(/\/es\/posts\/$/);
   await expect(page.locator(".post-feed")).toHaveAttribute(
@@ -941,6 +948,7 @@ test("Spanish routes and the language switch", async ({ page, request }) => {
     es(`category.${newestSpanish.category}` as Parameters<typeof t>[0]),
   );
   await page.getByRole("link", { name: es("nav.language") }).click();
+  await expect(page).toHaveURL(/\/en\/posts\/$/);
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   const feed = await (await request.get("/es/rss.xml")).text();
   expect(feed).toContain("<language>es</language>");
@@ -951,7 +959,7 @@ test("Structured data and translated sitemap entries", async ({
   page,
   request,
 }) => {
-  await page.goto(`/posts/${welcomePost.slug}/`);
+  await page.goto(en(`/posts/${welcomePost.slug}/`));
   const { "@graph": graph } = JSON.parse(
     (await page
       .locator('script[type="application/ld+json"]')
@@ -991,7 +999,7 @@ test("Structured data and translated sitemap entries", async ({
   expect(sitemap).toContain('hreflang="es-ES"');
   expect(sitemap).toContain("/es/posts/welcome/");
   expect(sitemap).toContain(`<lastmod>${welcomeDate}</lastmod>`);
-  const feed = await (await request.get("/rss.xml")).text();
+  const feed = await (await request.get("/en/rss.xml")).text();
   expect(feed).toContain("<content:encoded>");
   expect(feed).toContain('rel="self"');
   const llms = await (await request.get("/llms.txt")).text();
@@ -999,7 +1007,7 @@ test("Structured data and translated sitemap entries", async ({
 });
 
 test("Profile page and unique descriptions", async ({ page }) => {
-  await page.goto("/about/");
+  await page.goto(en("/about/"));
   const { "@graph": graph } = JSON.parse(
     (await page
       .locator('script[type="application/ld+json"]')
@@ -1010,7 +1018,9 @@ test("Profile page and unique descriptions", async ({ page }) => {
   );
   expect(profile.mainEntity["@id"]).toMatch(/#person$/);
   const descriptions = new Set<string | null>();
-  for (const path of ["/", "/posts/", "/about/", "/projects/"]) {
+  for (const path of ["/", "/posts/", "/about/", "/projects/"].map((path) =>
+    en(path),
+  )) {
     await page.goto(path);
     descriptions.add(
       await page.locator('meta[name="description"]').getAttribute("content"),
