@@ -39,7 +39,9 @@ Aunque yo tenía una vaga idea de que se necesitaba algo como TDD para desarroll
 
 El curso me puso frente al agente y me ayudó a incorporarlo en el desarrollo de mis proyectos tanto personales como del trabajo.
 
-No sabía que se iba a usar SDD y fue una sorpresa muy agradable. Me gusta la preocupación constante de Fernando Herrera de que seamos concientes del proceso de desarrollo que nos toca atender.
+Me gusta la preocupación constante de Fernando Herrera de que seamos concientes del proceso de desarrollo que nos toca atender. Y responsables del resultado de lo que obtenemos con ayuda de la IA.
+
+No sabía que se iba a usar SDD y fue una sorpresa muy agradable.
 
 Desarrollar sin SDD, con one-shot prompt es posible pero SDD da una estructura que permite hacerlo de manera más sostenible.
 
