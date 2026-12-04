@@ -5,6 +5,7 @@ import {
   parsePostSource,
   parseTags,
   serializePost,
+  validateFrontmatter,
   type PostFrontmatter,
 } from "../../src/lib/frontmatter";
 import {
@@ -156,6 +157,44 @@ test.describe("frontmatter codec", () => {
 
     const again = parseFrontmatterSource(output);
     expect(serializePostSource(again.data, again.body)).toBe(output);
+  });
+
+  test("parses and serializes the optional project slug after draft", () => {
+    const source = [
+      "---",
+      "title: A post",
+      "description: A description.",
+      "date: 2026-11-30",
+      "lang: en",
+      "category: notes",
+      "tags: []",
+      "featured: false",
+      "draft: false",
+      "project: akcstudio-grimorio",
+      "---",
+      "",
+      "Body.",
+      "",
+    ].join("\n");
+
+    const parsed = parsePostSource(source, "en");
+    expect(parsed.frontmatter.project).toBe("akcstudio-grimorio");
+    expect(parsed.unknownFrontmatter).toEqual({});
+
+    const output = serializePost(parsed.frontmatter, parsed.body);
+    expect(output).toMatch(/draft: false\nproject: akcstudio-grimorio\n/);
+  });
+
+  test("omits an empty project and rejects non-text values", () => {
+    const blank = validateFrontmatter({ ...base, project: "   " }, "en");
+    expect(blank.ok).toBe(true);
+    if (blank.ok) {
+      expect(serializePost(blank.value, "")).not.toContain("project:");
+    }
+
+    const invalid = validateFrontmatter({ ...base, project: 42 }, "en");
+    expect(invalid.ok).toBe(false);
+    if (!invalid.ok) expect(invalid.errors.project).toMatch(/text/);
   });
 
   test("parses block and inline tag lists the same way", () => {

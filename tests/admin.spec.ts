@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { parsePostSource, serializePost } from "../src/lib/frontmatter";
+import { serializeProject } from "../src/lib/project-frontmatter";
 
 const OWNER = "akobashikawa";
 const REPO = "akcstudio-grimorio";
@@ -296,7 +297,10 @@ async function openTagsView(
   const calls = stubTagApi(page, fixtures);
   await page.goto("/admin/");
   await expect(page.getByText("@tester")).toBeVisible();
-  await page.getByRole("button", { name: "Manage tags" }).click();
+  await page
+    .getByRole("navigation", { name: "Admin sections" })
+    .getByRole("button", { name: "Tags" })
+    .click();
   return calls;
 }
 
@@ -1001,6 +1005,50 @@ const welcomeListing = () =>
     },
   ]);
 
+type ProjectOption = {
+  lang: "en" | "es";
+  slug: string;
+  title: string;
+  draft?: boolean;
+};
+
+const PROJECT_OPTIONS: ProjectOption[] = [
+  {
+    lang: "en",
+    slug: "akcstudio-grimorio",
+    title: "AKC Studio - Grimorio",
+  },
+  {
+    lang: "en",
+    slug: "otro-proyecto",
+    title: "Otro proyecto",
+    draft: true,
+  },
+  {
+    lang: "es",
+    slug: "akcstudio-grimorio",
+    title: "AKC Studio - Grimorio",
+  },
+];
+
+const projectOptionSource = (project: ProjectOption) =>
+  serializeProject(
+    {
+      title: project.title,
+      description: "A fixture project.",
+      date: "2026-01-02",
+      lang: project.lang,
+      kind: "project",
+      status: "active",
+      template: "moc",
+      tech: [],
+      tags: [],
+      featured: false,
+      draft: project.draft ?? false,
+    },
+    "Project body.",
+  );
+
 /** Stub session + listings so the list shows one post (en/welcome). */
 async function openListWithWelcomePost(page: Page, fileBody = WELCOME_MD) {
   await page.addInitScript(() => {
@@ -1023,6 +1071,49 @@ async function openListWithWelcomePost(page: Page, fileBody = WELCOME_MD) {
       url.pathname === `/repos/${OWNER}/${REPO}/contents/src/content/posts/es`
     ) {
       return route.fulfill(jsonResponse([]));
+    }
+    for (const lang of ["en", "es"] as const) {
+      if (
+        url.pathname ===
+        `/repos/${OWNER}/${REPO}/contents/src/content/projects/${lang}`
+      ) {
+        return route.fulfill(
+          jsonResponse(
+            PROJECT_OPTIONS.filter((project) => project.lang === lang).map(
+              (project) => ({
+                type: "file",
+                name: `${project.slug}.md`,
+                path: `src/content/projects/${lang}/${project.slug}.md`,
+                sha: `${lang}-${project.slug}-sha`,
+              }),
+            ),
+          ),
+        );
+      }
+    }
+    const projectFile = url.pathname.match(
+      /\/contents\/src\/content\/projects\/(en|es)\/([^/]+)\.md$/,
+    );
+    if (projectFile) {
+      const [, lang, slug] = projectFile;
+      const project = PROJECT_OPTIONS.find(
+        (candidate) => candidate.lang === lang && candidate.slug === slug,
+      );
+      if (!project) {
+        return route.fulfill({ status: 404, headers: CORS, body: "{}" });
+      }
+      return route.fulfill(
+        jsonResponse({
+          type: "file",
+          name: `${slug}.md`,
+          path: `src/content/projects/${lang}/${slug}.md`,
+          sha: `${lang}-${slug}-sha`,
+          content: Buffer.from(projectOptionSource(project), "utf8").toString(
+            "base64",
+          ),
+          encoding: "base64",
+        }),
+      );
     }
     if (url.pathname === WELCOME_PATH && request.method() === "GET") {
       return route.fulfill(fileResponse(fileBody));
@@ -1255,7 +1346,7 @@ test("Editor header does not link draft posts", async ({ page }) => {
 test("Editor keeps the project reference when saving", async ({ page }) => {
   const source = WELCOME_MD.replace(
     "draft: false",
-    "project: akcstudio-grimorio\ndraft: false",
+    "draft: false\nproject: akcstudio-grimorio",
   );
   const puts: { content: string }[] = [];
   await openListWithWelcomePost(page, source);
@@ -1278,6 +1369,7 @@ test("Editor keeps the project reference when saving", async ({ page }) => {
   await expect(
     page.getByRole("heading", { name: "Edit post", exact: true }),
   ).toBeVisible();
+  await expect(page.getByLabel("Project")).toHaveValue("akcstudio-grimorio");
   await page
     .getByLabel("Body", { exact: true })
     .fill("English body.\n\nExtra paragraph.\n");
@@ -1287,6 +1379,80 @@ test("Editor keeps the project reference when saving", async ({ page }) => {
   const markdown = Buffer.from(puts[0].content, "base64").toString("utf8");
   expect(markdown).toContain("project: akcstudio-grimorio");
   expect(markdown).toMatch(/draft: false\nproject: akcstudio-grimorio\n/);
+});
+
+test("Post editor assigns and clears a project", async ({ page }) => {
+  const source = WELCOME_MD.replace(
+    "draft: false",
+    "draft: false\nproject: akcstudio-grimorio",
+  );
+  const puts: { content: string }[] = [];
+  await openListWithWelcomePost(page, source);
+
+  await page.route(`**${WELCOME_PATH}`, async (route) => {
+    const request = route.request();
+    if (request.method() === "PUT") {
+      puts.push(JSON.parse(request.postData() ?? "{}") as { content: string });
+      return route.fulfill(
+        jsonResponse({
+          content: { sha: "file-sha-2" },
+          commit: { sha: "commit-sha" },
+        }),
+      );
+    }
+    return route.fulfill(fileResponse(source));
+  });
+
+  await page.getByRole("button", { name: "Edit post en/welcome" }).click();
+  const project = page.getByLabel("Project");
+  await expect(project).toHaveValue("akcstudio-grimorio");
+  await expect(
+    project.getByRole("option", { name: /Otro proyecto/ }),
+  ).toHaveCount(1);
+
+  await project.selectOption("otro-proyecto");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect.poll(() => puts.length).toBe(1);
+  expect(Buffer.from(puts[0].content, "base64").toString("utf8")).toMatch(
+    /draft: false\nproject: otro-proyecto\n/,
+  );
+
+  await project.selectOption("");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect.poll(() => puts.length).toBe(2);
+  const markdown = Buffer.from(puts[1].content, "base64").toString("utf8");
+  expect(markdown).not.toContain("project:");
+});
+
+test("Post list links a post to its project page and editor", async ({
+  page,
+}) => {
+  await openListWithWelcomePost(
+    page,
+    WELCOME_MD.replace(
+      "draft: false",
+      "draft: false\nproject: akcstudio-grimorio",
+    ),
+  );
+
+  const row = page.getByRole("listitem").filter({ hasText: "Welcome" });
+  await expect(
+    row.getByRole("link", { name: "Open project akcstudio-grimorio" }),
+  ).toHaveAttribute("href", "/en/projects/akcstudio-grimorio/");
+
+  const edit = row.getByRole("link", {
+    name: "Edit project akcstudio-grimorio",
+  });
+  await expect(edit).toHaveAttribute(
+    "href",
+    "/admin/?view=project&lang=en&slug=akcstudio-grimorio",
+  );
+
+  await edit.click();
+  await expect(
+    page.getByRole("heading", { name: "Edit project", exact: true }),
+  ).toBeVisible();
+  await expect(page.getByLabel("Title")).toHaveValue("AKC Studio - Grimorio");
 });
 
 test("Saving without changes does not create a commit", async ({ page }) => {
@@ -1453,6 +1619,49 @@ test("List treats a missing post as already deleted", async ({ page }) => {
     ) {
       return route.fulfill(jsonResponse([]));
     }
+    for (const lang of ["en", "es"] as const) {
+      if (
+        url.pathname ===
+        `/repos/${OWNER}/${REPO}/contents/src/content/projects/${lang}`
+      ) {
+        return route.fulfill(
+          jsonResponse(
+            PROJECT_OPTIONS.filter((project) => project.lang === lang).map(
+              (project) => ({
+                type: "file",
+                name: `${project.slug}.md`,
+                path: `src/content/projects/${lang}/${project.slug}.md`,
+                sha: `${lang}-${project.slug}-sha`,
+              }),
+            ),
+          ),
+        );
+      }
+    }
+    const projectFile = url.pathname.match(
+      /\/contents\/src\/content\/projects\/(en|es)\/([^/]+)\.md$/,
+    );
+    if (projectFile) {
+      const [, lang, slug] = projectFile;
+      const project = PROJECT_OPTIONS.find(
+        (candidate) => candidate.lang === lang && candidate.slug === slug,
+      );
+      if (!project) {
+        return route.fulfill({ status: 404, headers: CORS, body: "{}" });
+      }
+      return route.fulfill(
+        jsonResponse({
+          type: "file",
+          name: `${slug}.md`,
+          path: `src/content/projects/${lang}/${slug}.md`,
+          sha: `${lang}-${slug}-sha`,
+          content: Buffer.from(projectOptionSource(project), "utf8").toString(
+            "base64",
+          ),
+          encoding: "base64",
+        }),
+      );
+    }
     if (url.pathname === WELCOME_PATH && request.method() === "GET") {
       // First GET loads the list; the sha GET before DELETE finds it gone.
       fileGets += 1;
@@ -1562,6 +1771,49 @@ test("List sends an expired session to the login card", async ({ page }) => {
     ) {
       return route.fulfill(jsonResponse([]));
     }
+    for (const lang of ["en", "es"] as const) {
+      if (
+        url.pathname ===
+        `/repos/${OWNER}/${REPO}/contents/src/content/projects/${lang}`
+      ) {
+        return route.fulfill(
+          jsonResponse(
+            PROJECT_OPTIONS.filter((project) => project.lang === lang).map(
+              (project) => ({
+                type: "file",
+                name: `${project.slug}.md`,
+                path: `src/content/projects/${lang}/${project.slug}.md`,
+                sha: `${lang}-${project.slug}-sha`,
+              }),
+            ),
+          ),
+        );
+      }
+    }
+    const projectFile = url.pathname.match(
+      /\/contents\/src\/content\/projects\/(en|es)\/([^/]+)\.md$/,
+    );
+    if (projectFile) {
+      const [, lang, slug] = projectFile;
+      const project = PROJECT_OPTIONS.find(
+        (candidate) => candidate.lang === lang && candidate.slug === slug,
+      );
+      if (!project) {
+        return route.fulfill({ status: 404, headers: CORS, body: "{}" });
+      }
+      return route.fulfill(
+        jsonResponse({
+          type: "file",
+          name: `${slug}.md`,
+          path: `src/content/projects/${lang}/${slug}.md`,
+          sha: `${lang}-${slug}-sha`,
+          content: Buffer.from(projectOptionSource(project), "utf8").toString(
+            "base64",
+          ),
+          encoding: "base64",
+        }),
+      );
+    }
     if (url.pathname === WELCOME_PATH && request.method() === "GET") {
       return route.fulfill(fileResponse());
     }
@@ -1645,6 +1897,49 @@ test("Deploy indicator follows the workflow after a save", async ({ page }) => {
     ) {
       return route.fulfill(jsonResponse([]));
     }
+    for (const lang of ["en", "es"] as const) {
+      if (
+        url.pathname ===
+        `/repos/${OWNER}/${REPO}/contents/src/content/projects/${lang}`
+      ) {
+        return route.fulfill(
+          jsonResponse(
+            PROJECT_OPTIONS.filter((project) => project.lang === lang).map(
+              (project) => ({
+                type: "file",
+                name: `${project.slug}.md`,
+                path: `src/content/projects/${lang}/${project.slug}.md`,
+                sha: `${lang}-${project.slug}-sha`,
+              }),
+            ),
+          ),
+        );
+      }
+    }
+    const projectFile = url.pathname.match(
+      /\/contents\/src\/content\/projects\/(en|es)\/([^/]+)\.md$/,
+    );
+    if (projectFile) {
+      const [, lang, slug] = projectFile;
+      const project = PROJECT_OPTIONS.find(
+        (candidate) => candidate.lang === lang && candidate.slug === slug,
+      );
+      if (!project) {
+        return route.fulfill({ status: 404, headers: CORS, body: "{}" });
+      }
+      return route.fulfill(
+        jsonResponse({
+          type: "file",
+          name: `${slug}.md`,
+          path: `src/content/projects/${lang}/${slug}.md`,
+          sha: `${lang}-${slug}-sha`,
+          content: Buffer.from(projectOptionSource(project), "utf8").toString(
+            "base64",
+          ),
+          encoding: "base64",
+        }),
+      );
+    }
     if (url.pathname === WELCOME_PATH && request.method() === "GET") {
       return route.fulfill(fileResponse());
     }
@@ -1718,6 +2013,49 @@ test("Deploy indicator reports a missing Actions permission", async ({
     ) {
       return route.fulfill(jsonResponse([]));
     }
+    for (const lang of ["en", "es"] as const) {
+      if (
+        url.pathname ===
+        `/repos/${OWNER}/${REPO}/contents/src/content/projects/${lang}`
+      ) {
+        return route.fulfill(
+          jsonResponse(
+            PROJECT_OPTIONS.filter((project) => project.lang === lang).map(
+              (project) => ({
+                type: "file",
+                name: `${project.slug}.md`,
+                path: `src/content/projects/${lang}/${project.slug}.md`,
+                sha: `${lang}-${project.slug}-sha`,
+              }),
+            ),
+          ),
+        );
+      }
+    }
+    const projectFile = url.pathname.match(
+      /\/contents\/src\/content\/projects\/(en|es)\/([^/]+)\.md$/,
+    );
+    if (projectFile) {
+      const [, lang, slug] = projectFile;
+      const project = PROJECT_OPTIONS.find(
+        (candidate) => candidate.lang === lang && candidate.slug === slug,
+      );
+      if (!project) {
+        return route.fulfill({ status: 404, headers: CORS, body: "{}" });
+      }
+      return route.fulfill(
+        jsonResponse({
+          type: "file",
+          name: `${slug}.md`,
+          path: `src/content/projects/${lang}/${slug}.md`,
+          sha: `${lang}-${slug}-sha`,
+          content: Buffer.from(projectOptionSource(project), "utf8").toString(
+            "base64",
+          ),
+          encoding: "base64",
+        }),
+      );
+    }
     if (url.pathname === WELCOME_PATH && request.method() === "GET") {
       return route.fulfill(fileResponse());
     }
@@ -1775,6 +2113,49 @@ test("Deploy indicator waits for the run to appear", async ({ page }) => {
       url.pathname === `/repos/${OWNER}/${REPO}/contents/src/content/posts/es`
     ) {
       return route.fulfill(jsonResponse([]));
+    }
+    for (const lang of ["en", "es"] as const) {
+      if (
+        url.pathname ===
+        `/repos/${OWNER}/${REPO}/contents/src/content/projects/${lang}`
+      ) {
+        return route.fulfill(
+          jsonResponse(
+            PROJECT_OPTIONS.filter((project) => project.lang === lang).map(
+              (project) => ({
+                type: "file",
+                name: `${project.slug}.md`,
+                path: `src/content/projects/${lang}/${project.slug}.md`,
+                sha: `${lang}-${project.slug}-sha`,
+              }),
+            ),
+          ),
+        );
+      }
+    }
+    const projectFile = url.pathname.match(
+      /\/contents\/src\/content\/projects\/(en|es)\/([^/]+)\.md$/,
+    );
+    if (projectFile) {
+      const [, lang, slug] = projectFile;
+      const project = PROJECT_OPTIONS.find(
+        (candidate) => candidate.lang === lang && candidate.slug === slug,
+      );
+      if (!project) {
+        return route.fulfill({ status: 404, headers: CORS, body: "{}" });
+      }
+      return route.fulfill(
+        jsonResponse({
+          type: "file",
+          name: `${slug}.md`,
+          path: `src/content/projects/${lang}/${slug}.md`,
+          sha: `${lang}-${slug}-sha`,
+          content: Buffer.from(projectOptionSource(project), "utf8").toString(
+            "base64",
+          ),
+          encoding: "base64",
+        }),
+      );
     }
     if (url.pathname === WELCOME_PATH && request.method() === "GET") {
       return route.fulfill(fileResponse());

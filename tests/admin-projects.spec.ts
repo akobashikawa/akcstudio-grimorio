@@ -5,6 +5,7 @@ import {
   type ProjectStatus,
   type ProjectTemplate,
 } from "../src/data/project-options";
+import { serializePost } from "../src/lib/frontmatter";
 import { serializeProject } from "../src/lib/project-frontmatter";
 
 const OWNER = "akobashikawa";
@@ -89,6 +90,58 @@ const projectSource = (fixture: ProjectFixture): string =>
     fixture.extra,
   );
 
+type PostFixture = {
+  lang: "en" | "es";
+  slug: string;
+  title: string;
+  project?: string;
+  draft?: boolean;
+};
+
+const POST_FIXTURES: PostFixture[] = [
+  {
+    lang: "en",
+    slug: "welcome",
+    title: "Welcome to AKC Studio",
+    project: "akcstudio-grimorio",
+  },
+  {
+    lang: "en",
+    slug: "draft-welcome",
+    title: "Draft welcome",
+    project: "akcstudio-grimorio",
+    draft: true,
+  },
+  {
+    lang: "es",
+    slug: "bienvenido",
+    title: "Bienvenido a AKC Studio",
+    project: "akcstudio-grimorio",
+  },
+  {
+    lang: "en",
+    slug: "navidad-notes",
+    title: "Navidad notes",
+    project: "navidad-2026",
+  },
+];
+
+const postSource = (post: PostFixture) =>
+  serializePost(
+    {
+      title: post.title,
+      description: "A fixture post.",
+      date: "2026-01-02",
+      lang: post.lang,
+      category: "notes",
+      project: post.project,
+      tags: [],
+      featured: false,
+      draft: post.draft ?? false,
+    },
+    "Post body.",
+  );
+
 type PutCall = {
   path: string;
   message: string;
@@ -143,8 +196,40 @@ const stubProjectApi = (
         url.pathname === `${REPO_PATH}/contents/src/content/posts/${lang}` &&
         request.method() === "GET"
       ) {
-        return route.fulfill(jsonResponse([]));
+        return route.fulfill(
+          jsonResponse(
+            POST_FIXTURES.filter((post) => post.lang === lang).map((post) => ({
+              type: "file",
+              name: `${post.slug}.md`,
+              path: `src/content/posts/${lang}/${post.slug}.md`,
+              sha: `${lang}-${post.slug}-sha`,
+            })),
+          ),
+        );
       }
+    }
+
+    const postFile = url.pathname.match(
+      /\/contents\/src\/content\/posts\/(en|es)\/([^/]+)\.md$/,
+    );
+    if (postFile && request.method() === "GET") {
+      const [, lang, slug] = postFile;
+      const post = POST_FIXTURES.find(
+        (candidate) => candidate.lang === lang && candidate.slug === slug,
+      );
+      if (!post) {
+        return route.fulfill({ status: 404, headers: CORS, body: "{}" });
+      }
+      return route.fulfill(
+        jsonResponse({
+          type: "file",
+          name: `${slug}.md`,
+          path: `src/content/posts/${lang}/${slug}.md`,
+          sha: `${lang}-${slug}-sha`,
+          content: Buffer.from(postSource(post), "utf8").toString("base64"),
+          encoding: "base64",
+        }),
+      );
     }
 
     for (const lang of ["en", "es"] as const) {
@@ -341,7 +426,7 @@ test("Projects list shows both languages, badges and public links", async ({
 }) => {
   await openProjects(page);
 
-  const rows = page.locator(".admin-project-list li");
+  const rows = page.locator(".admin-project-list > li");
   await expect(rows).toHaveCount(4);
   await expect(page.getByText("4 projects")).toBeVisible();
 
@@ -350,12 +435,17 @@ test("Projects list shows both languages, badges and public links", async ({
     .filter({ hasText: "AKC Studio - Grimorio" })
     .filter({ hasText: "en/akcstudio-grimorio" });
   await expect(
+    grimorio.getByRole("link", { name: "AKC Studio - Grimorio" }),
+  ).toHaveCount(0);
+  await expect(
     grimorio.getByRole("link", { name: "en/akcstudio-grimorio" }),
   ).toHaveAttribute("href", "/en/projects/akcstudio-grimorio/");
   await expect(grimorio.getByText("project", { exact: true })).toBeVisible();
   await expect(grimorio.getByText("active", { exact: true })).toBeVisible();
   await expect(grimorio.getByText("Astro", { exact: true })).toBeVisible();
-  await expect(grimorio.getByText("# astro")).toBeVisible();
+  await expect(
+    grimorio.getByRole("link", { name: "View English posts tagged astro" }),
+  ).toHaveAttribute("href", "/en/posts/?tag=astro");
 
   const navidad = page
     .getByRole("listitem")
@@ -367,6 +457,9 @@ test("Projects list shows both languages, badges and public links", async ({
   await expect(
     navidad.getByRole("link", { name: "en/navidad-2026" }),
   ).toHaveCount(0);
+  await expect(navidad.getByRole("link", { name: "Navidad 2026" })).toHaveCount(
+    0,
+  );
 
   const esGrimorio = page
     .getByRole("listitem")
@@ -374,6 +467,40 @@ test("Projects list shows both languages, badges and public links", async ({
   await expect(
     esGrimorio.getByRole("link", { name: "es/akcstudio-grimorio" }),
   ).toHaveAttribute("href", "/es/projects/akcstudio-grimorio/");
+  await expect(
+    esGrimorio.getByRole("link", { name: "View Spanish posts tagged astro" }),
+  ).toHaveAttribute("href", "/es/posts/?tag=astro");
+});
+
+test("Projects list shows related posts with edit links", async ({ page }) => {
+  await openProjects(page);
+
+  const grimorio = page
+    .getByRole("listitem")
+    .filter({ hasText: "AKC Studio - Grimorio" })
+    .filter({ hasText: "en/akcstudio-grimorio" });
+  const related = grimorio.locator(".admin-project-posts li");
+  await expect(related).toHaveCount(2);
+
+  const welcome = related.filter({ hasText: "Welcome to AKC Studio" });
+  await expect(
+    welcome.getByRole("link", { name: "Open post en/welcome" }),
+  ).toHaveAttribute("href", "/en/posts/welcome/");
+  await expect(
+    welcome.getByRole("link", { name: "Edit post en/welcome" }),
+  ).toHaveAttribute("href", "/admin/?view=post&lang=en&slug=welcome");
+
+  const draft = related.filter({ hasText: "Draft welcome" });
+  await expect(
+    draft.getByRole("link", { name: "Open post en/draft-welcome" }),
+  ).toHaveCount(0);
+  await expect(draft.getByText("Draft", { exact: true })).toBeVisible();
+  await draft.getByRole("link", { name: "Edit post en/draft-welcome" }).click();
+
+  await expect(
+    page.getByRole("heading", { name: "Edit post", exact: true }),
+  ).toBeVisible();
+  await expect(page.getByLabel("Title")).toHaveValue("Draft welcome");
 });
 
 test("Projects list filters by language, kind, status and search", async ({
@@ -382,24 +509,24 @@ test("Projects list filters by language, kind, status and search", async ({
   await openProjects(page);
 
   await page.getByRole("button", { name: /Spanish/ }).click();
-  await expect(page.locator(".admin-project-list li")).toHaveCount(2);
+  await expect(page.locator(".admin-project-list > li")).toHaveCount(2);
   await expect(page.getByText("en/akcstudio-grimorio")).toHaveCount(0);
 
   await page.getByLabel("Kind").selectOption("product");
-  await expect(page.locator(".admin-project-list li")).toHaveCount(1);
+  await expect(page.locator(".admin-project-list > li")).toHaveCount(1);
   await expect(page.getByText("es/navidad-2026")).toBeVisible();
 
   await page.getByLabel("Status").selectOption("idea");
-  await expect(page.locator(".admin-project-list li")).toHaveCount(1);
+  await expect(page.locator(".admin-project-list > li")).toHaveCount(1);
 
   await page.getByLabel("Search projects").fill("Astro");
-  await expect(page.locator(".admin-project-list li")).toHaveCount(0);
+  await expect(page.locator(".admin-project-list > li")).toHaveCount(0);
 
   await page.getByRole("button", { name: /All/ }).click();
   await page.getByLabel("Kind").selectOption("all");
   await page.getByLabel("Status").selectOption("all");
   await page.getByLabel("Search projects").fill("Cloudflare");
-  await expect(page.locator(".admin-project-list li")).toHaveCount(1);
+  await expect(page.locator(".admin-project-list > li")).toHaveCount(1);
   await expect(page.getByText("Navidad 2026").first()).toBeVisible();
 });
 

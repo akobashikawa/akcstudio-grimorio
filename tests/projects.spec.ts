@@ -71,3 +71,25 @@ test("product uses the landing template and drafts stay hidden", async ({
   const draft = await page.goto(localizePath("en", "/projects/draft-example/"));
   expect(draft?.status()).toBe(404);
 });
+
+// The public project page offers the same signed-in shortcut as a post.
+test("project page shows an edit link only when signed in", async ({
+  page,
+}) => {
+  await page.goto(localizePath("en", "/projects/akcstudio-grimorio/"));
+  await expect(
+    page.getByRole("link", { name: "Edit", exact: true }),
+  ).toHaveCount(0);
+
+  await page.addInitScript(() => {
+    localStorage.setItem("grimorio.admin", "1");
+  });
+  await page.reload();
+
+  const edit = page.getByRole("link", { name: "Edit", exact: true });
+  await expect(edit).toBeVisible();
+  await expect(edit).toHaveAttribute(
+    "href",
+    "/admin/?view=project&lang=en&slug=akcstudio-grimorio",
+  );
+});

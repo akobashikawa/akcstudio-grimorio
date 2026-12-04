@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { reactive, ref } from "vue";
+import { computed, reactive, ref } from "vue";
 import type { Category } from "../../data/post-options";
 import type { AdminRepoConfig } from "../../lib/admin-config";
 import {
@@ -17,6 +17,7 @@ import {
   type PostFrontmatter,
   type PostLanguage,
 } from "../../lib/frontmatter";
+import type { ProjectAdminSummary } from "../../lib/github-projects";
 import { slugify } from "../../lib/slug";
 import MarkdownPreview from "./MarkdownPreview.vue";
 import TagListInput from "./TagListInput.vue";
@@ -25,6 +26,9 @@ const props = defineProps<{
   repo: AdminRepoConfig;
   token: string;
   categories: Category[];
+  projects: ProjectAdminSummary[];
+  projectsLoading?: boolean;
+  projectsError?: string;
   initialLang?: PostLanguage;
   prefill?: CreatePostPrefill;
 }>();
@@ -52,6 +56,7 @@ const form = reactive({
   description: props.prefill?.description ?? "",
   date: props.prefill?.date ?? today(),
   category: category as string,
+  project: props.prefill?.project ?? "",
   tags: [...(props.prefill?.tags ?? [])],
   featured: props.prefill?.featured ?? false,
   draft: true,
@@ -64,6 +69,14 @@ const error = ref("");
 const slugError = ref("");
 const errors = ref<FrontmatterErrors>({});
 const bodyMode = ref<"write" | "preview">("write");
+const projectsForLang = computed(() =>
+  props.projects.filter((project) => project.lang === form.lang),
+);
+const missingProject = computed(
+  () =>
+    Boolean(form.project) &&
+    !projectsForLang.value.some((project) => project.slug === form.project),
+);
 
 function errorMessage(reason: unknown): string {
   if (reason instanceof GithubApiError) {
@@ -121,6 +134,7 @@ function validate(): PostFrontmatter | undefined {
       date: form.date,
       lang,
       category: form.category as Category,
+      project: form.project,
       tags,
       featured: form.featured,
       draft: form.draft,
@@ -220,6 +234,36 @@ async function submit() {
           </small>
         </label>
       </div>
+
+      <label class="admin-field">
+        <span>Project</span>
+        <select v-model="form.project" :class="{ invalid: errors.project }">
+          <option value="">No project</option>
+          <option v-if="missingProject" :value="form.project">
+            {{ form.project }} (missing project)
+          </option>
+          <option
+            v-for="project in projectsForLang"
+            :key="project.slug"
+            :value="project.slug"
+          >
+            {{ project.title }} — {{ project.slug
+            }}{{ project.draft ? " (draft)" : "" }}
+          </option>
+        </select>
+        <small v-if="projectsError" class="admin-field-error">
+          {{ projectsError }}
+        </small>
+        <small v-else-if="projectsLoading" class="admin-field-help">
+          Loading projects...
+        </small>
+        <small v-else class="admin-field-help">
+          Optional. The project page lists this post.
+        </small>
+        <small v-if="errors.project" class="admin-field-error">
+          {{ errors.project }}
+        </small>
+      </label>
 
       <label class="admin-field">
         <span>Title</span>

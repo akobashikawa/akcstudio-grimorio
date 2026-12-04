@@ -16,6 +16,7 @@ export const POST_FRONTMATTER_FIELDS = [
   "tags",
   "featured",
   "draft",
+  "project",
 ];
 
 export const PROJECT_FRONTMATTER_FIELDS = [

@@ -62,6 +62,7 @@ export type PostSummary = {
   title: string;
   date: string;
   category: string;
+  project?: string;
   tags: string[];
   draft: boolean;
   updated?: string;
@@ -122,6 +123,7 @@ export type CreatePostPrefill = {
   description: string;
   date: string;
   category: Category;
+  project?: string;
   tags: string[];
   featured: boolean;
   body: string;
@@ -166,6 +168,7 @@ function summarizePost(post: PostFile): PostSummary {
     title: post.frontmatter.title,
     date: post.frontmatter.date,
     category: post.frontmatter.category,
+    project: post.frontmatter.project,
     tags: post.frontmatter.tags,
     draft: post.frontmatter.draft,
     updated: post.frontmatter.updated,

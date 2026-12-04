@@ -13,6 +13,7 @@ import {
 import { categoryLabel } from "../data/post-options";
 import type { PostSummary } from "../lib/posts";
 import { getProjectLanguages, type ProjectSummary } from "../lib/projects";
+import EditProjectButton from "../components/admin/EditProjectButton.vue";
 interface Props {
   project: ProjectSummary;
   posts: PostSummary[];
@@ -114,6 +115,10 @@ const availableLanguages = await getProjectLanguages(project.id);
         <p class="card project-empty">{t("projects.relatedEmpty")}</p>
       )}
     </section>
+
+    <footer class="project-footer">
+      <EditProjectButton client:idle lang={lang} slug={project.id} />
+    </footer>
   </div>
 </BaseLayout>
 
@@ -230,6 +235,10 @@ const availableLanguages = await getProjectLanguages(project.id);
     padding: 18px;
     color: var(--muted);
     font-size: 14px;
+  }
+  .project-footer {
+    display: flex;
+    justify-content: flex-end;
   }
   .template-landing .project-hero {
     text-align: center;
