@@ -1,6 +1,6 @@
 # SPEC 17 — Administrador de proyectos en `/admin/`
 
-> **Status:** Approved
+> **Status:** Implemented
 > **Kind:** Feature
 > **Refactor:** —
 > **Depends on:** SPEC 04, SPEC 06, SPEC 12, SPEC 15, SPEC 16
@@ -337,15 +337,15 @@ export const serializePostSource = (frontmatter, body, extras = {}) =>
 
 ### Contrato de rutas del admin
 
-| URL                                                            | Vista                                                       |
-| -------------------------------------------------------------- | ----------------------------------------------------------- |
-| `/admin/`                                                      | Posts                                                       |
-| `/admin/?view=projects`                                        | Lista de proyectos                                          |
-| `/admin/?view=tags`                                            | Tags                                                        |
-| `/admin/?view=post&lang=en&slug=welcome`                       | Editor de post                                              |
-| `/admin/?new=1&lang=es&fromLang=en&fromSlug=welcome`           | Creador de post (enlace actual del 404, sin cambios)        |
-| `/admin/?view=project&lang=en&slug=akcstudio-grimorio`         | Editor de proyecto                                          |
-| `/admin/?view=project-new&lang=es&fromLang=en&fromSlug=welcome` | Creador de proyecto prefillado                              |
+| URL                                                             | Vista                                                |
+| --------------------------------------------------------------- | ---------------------------------------------------- |
+| `/admin/`                                                       | Posts                                                |
+| `/admin/?view=projects`                                         | Lista de proyectos                                   |
+| `/admin/?view=tags`                                             | Tags                                                 |
+| `/admin/?view=post&lang=en&slug=welcome`                        | Editor de post                                       |
+| `/admin/?new=1&lang=es&fromLang=en&fromSlug=welcome`            | Creador de post (enlace actual del 404, sin cambios) |
+| `/admin/?view=project&lang=en&slug=akcstudio-grimorio`          | Editor de proyecto                                   |
+| `/admin/?view=project-new&lang=es&fromLang=en&fromSlug=welcome` | Creador de proyecto precargado                       |
 
 Compatibilidad: un enlace antiguo `?lang=en&slug=welcome` sin `view` sigue abriendo el editor de post si el post existe; si no existe, cae en la lista de posts. `updateQuery` limpia todas las claves (`view`, `lang`, `slug`, `new`, `fromLang`, `fromSlug`) antes de escribir el estado nuevo.
 
@@ -405,7 +405,7 @@ AdminApp
 - [ ] El editor carga y guarda todos los campos, conserva claves desconocidas y mantiene `updated` cuando no hay cambios; guardar sin cambios no crea commit.
 - [ ] Un `409` al guardar muestra el aviso de conflicto y la acción de recargar la última versión; un `404` indica que el proyecto ya no existe.
 - [ ] **Delete** muestra `src/content/projects/{lang}/{slug}.md`, confirma con un segundo clic, hace commit `cms: delete projects/{lang}/{slug}.md`, trata un `404` como “ya borrado” y advierte que los posts que referencian el proyecto conservan su campo `project`.
-- [ ] `?view=project&lang=&slug=` abre el editor; `?view=project-new&lang=&fromLang=&fromSlug=` prellena desde la otra traducción; los deep links antiguos de posts siguen funcionando.
+- [ ] `?view=project&lang=&slug=` abre el editor; `?view=project-new&lang=&fromLang=&fromSlug=` precarga desde la otra traducción; los deep links antiguos de posts siguen funcionando.
 - [ ] Los commits de proyecto actualizan el banner de deploy existente mediante `trackDeploy`.
 - [ ] `pnpm test:unit`, `pnpm build` y `pnpm exec playwright test tests/admin.spec.ts tests/admin-projects.spec.ts` pasan.
 - [ ] `README.md` ya no dice que el `/admin/` es article-only y el ítem correspondiente del backlog queda cerrado.
@@ -428,17 +428,17 @@ AdminApp
 
 ## Risks
 
-| Risk                                                                              | Mitigation                                                                                                                                                    |
-| --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| El refactor de `github-content.ts` rompe posts o tags                             | Wrappers con los mismos exports, `content-repository.ts` con tests unitarios, y `tests/admin.spec.ts` + `tests/unit/github-content.test.ts` como regresión.    |
-| `listProjects` hace N+1 lecturas (una por archivo y por idioma)                   | Aceptable para el tamaño actual. Si crece, una spec futura puede leer el árbol completo con la Git Tree API, como hace `commitTagChange`.                     |
-| Escribir `template` por primera vez cambia un archivo que antes lo omitía          | Es un cambio real de contenido; el editor lo muestra y el commit lo refleja. No afecta a posts ni al `lastmod` de proyectos.                                  |
-| Borrar un proyecto deja referencias `project:` huérfanas en posts                 | Se advierte en la confirmación. La validación de referencias queda para una spec de `check-posts`.                                                            |
-| Colisión de nombres con `projectPath` de `src/lib/projects.ts`                    | El admin usa `adminProjectPath`; el módulo público no se importa en cliente.                                                                                  |
-| Duplicación visual entre `PostEditor` y `ProjectEditor`                           | Aceptable en esta spec. Extraer un `AdminFormField` compartido queda para una spec de presentación si la duplicación molesta.                                 |
-| Un proyecto existente con `url` inválida hace fallar la lectura                   | El schema ya valida en build; el listado reporta la ruta del archivo problemático como hace `listPosts`.                                                       |
-| El test que espera el heading `Edit posts` falla                                  | Se actualiza a `Content editor`; los flujos de posts no cambian.                                                                                              |
-| El bundle del admin crece con tres componentes nuevos                             | Solo se carga en `/admin/`, que ya es una isla Vue `client:load`; no afecta al sitio público.                                                                 |
+| Risk                                                                      | Mitigation                                                                                                                                                  |
+| ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| El refactor de `github-content.ts` rompe posts o tags                     | Wrappers con los mismos exports, `content-repository.ts` con tests unitarios, y `tests/admin.spec.ts` + `tests/unit/github-content.test.ts` como regresión. |
+| `listProjects` hace N+1 lecturas (una por archivo y por idioma)           | Aceptable para el tamaño actual. Si crece, una spec futura puede leer el árbol completo con la Git Tree API, como hace `commitTagChange`.                   |
+| Escribir `template` por primera vez cambia un archivo que antes lo omitía | Es un cambio real de contenido; el editor lo muestra y el commit lo refleja. No afecta a posts ni al `lastmod` de proyectos.                                |
+| Borrar un proyecto deja referencias `project:` huérfanas en posts         | Se advierte en la confirmación. La validación de referencias queda para una spec de `check-posts`.                                                          |
+| Colisión de nombres con `projectPath` de `src/lib/projects.ts`            | El admin usa `adminProjectPath`; el módulo público no se importa en cliente.                                                                                |
+| Duplicación visual entre `PostEditor` y `ProjectEditor`                   | Aceptable en esta spec. Extraer un `AdminFormField` compartido queda para una spec de presentación si la duplicación molesta.                               |
+| Un proyecto existente con `url` inválida hace fallar la lectura           | El schema ya valida en build; el listado reporta la ruta del archivo problemático como hace `listPosts`.                                                    |
+| El test que espera el heading `Edit posts` falla                          | Se actualiza a `Content editor`; los flujos de posts no cambian.                                                                                            |
+| El bundle del admin crece con tres componentes nuevos                     | Solo se carga en `/admin/`, que ya es una isla Vue `client:load`; no afecta al sitio público.                                                               |
 
 ## What is **not** in this spec
 

@@ -305,7 +305,7 @@ test("Admin shows the login card when unauthenticated", async ({ page }) => {
   await page.goto("/admin/");
 
   await expect(
-    page.getByRole("heading", { name: "Edit posts", exact: true }),
+    page.getByRole("heading", { name: "Content editor", exact: true }),
   ).toBeVisible();
   await expect(
     page.getByRole("heading", { name: "Connect with GitHub", exact: true }),

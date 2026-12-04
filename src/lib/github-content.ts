@@ -1,9 +1,24 @@
 import type { Category } from "../data/post-options";
 import type { AdminRepoConfig } from "./admin-config";
 import {
+  createContentRepository,
+  type ContentFile,
+} from "./content-repository";
+import {
+  GithubApiError,
+  githubFetch,
+  githubJson,
+  repoPath,
+  type GitCommitResponse,
+  type GitObjectResponse,
+  type GitRefResponse,
+  type GitTreeResponse,
+  type RepoResponse,
+  type UserResponse,
+} from "./github-api";
+import {
   parsePostSource,
   serializePost,
-  today,
   validateFrontmatter,
   type PostFrontmatter,
   type PostLanguage,
@@ -15,20 +30,11 @@ import {
   type TagUsage,
 } from "./tags";
 
-const API_BASE = "https://api.github.com";
+export { decodeBase64, encodeBase64 } from "./github-api";
+export { SLUG_PATTERN, isValidSlug } from "./content-repository";
+export { GithubApiError };
+
 const CONTENT_ROOT = "src/content/posts";
-
-export const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-
-export class GithubApiError extends Error {
-  constructor(
-    public readonly status: number,
-    message: string,
-  ) {
-    super(message);
-    this.name = "GithubApiError";
-  }
-}
 
 /** The branch moved after the tag catalog was read, so nothing was written. */
 export class TagRefConflictError extends Error {
@@ -48,16 +54,7 @@ export type TokenValidation = {
 export type WriteAccessResult =
   { canWrite: true } | { canWrite: false; status: number; message: string };
 
-export type PostFile = {
-  lang: PostLanguage;
-  slug: string;
-  path: string;
-  sha: string;
-  frontmatter: PostFrontmatter;
-  body: string;
-  // Keys outside the schema, in the order they appeared in the file.
-  unknownFrontmatter: Record<string, unknown>;
-};
+export type PostFile = ContentFile<PostFrontmatter, PostLanguage>;
 
 export type PostSummary = {
   lang: PostLanguage;
@@ -130,53 +127,6 @@ export type CreatePostPrefill = {
   body: string;
 };
 
-type ContentsItem = {
-  type: "file" | "dir";
-  name: string;
-  path: string;
-  sha: string;
-};
-
-type ContentsFile = ContentsItem & {
-  type: "file";
-  content?: string;
-  encoding?: string;
-};
-
-type ContentsPutResponse = {
-  content: { sha: string };
-  commit: { sha: string };
-};
-
-type ContentsDeleteResponse = {
-  commit: { sha: string };
-};
-
-type RepoResponse = {
-  permissions?: { push?: boolean };
-};
-
-type UserResponse = {
-  login: string;
-};
-
-type GitObjectResponse = {
-  sha: string;
-};
-
-type GitRefResponse = {
-  object: { sha: string };
-};
-
-type GitCommitResponse = {
-  sha: string;
-  tree: { sha: string };
-};
-
-type GitTreeResponse = {
-  sha: string;
-};
-
 export type DeletePostResult = {
   lang: PostLanguage;
   slug: string;
@@ -205,93 +155,50 @@ export type DeployRun = {
   updatedAt: string;
 };
 
-export function isValidSlug(slug: string): boolean {
-  return SLUG_PATTERN.test(slug);
-}
-
 export function postPath(lang: PostLanguage, slug: string): string {
   return `${CONTENT_ROOT}/${lang}/${slug}.md`;
 }
 
-export function encodeBase64(value: string): string {
-  const bytes = new TextEncoder().encode(value);
-  let binary = "";
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary);
+function summarizePost(post: PostFile): PostSummary {
+  return {
+    lang: post.lang,
+    slug: post.slug,
+    title: post.frontmatter.title,
+    date: post.frontmatter.date,
+    category: post.frontmatter.category,
+    tags: post.frontmatter.tags,
+    draft: post.frontmatter.draft,
+    updated: post.frontmatter.updated,
+    sha: post.sha,
+  };
 }
 
-export function decodeBase64(value: string): string {
-  const binary = atob(value.replace(/\s/g, ""));
-  const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
-  return new TextDecoder().decode(bytes);
+function comparePosts(a: PostSummary, b: PostSummary): number {
+  return b.date.localeCompare(a.date) || a.title.localeCompare(b.title);
 }
 
-async function readErrorMessage(response: Response): Promise<string> {
-  const text = await response.text();
-  try {
-    const data = JSON.parse(text) as { message?: unknown };
-    if (typeof data.message === "string" && data.message.trim()) {
-      return data.message;
-    }
-  } catch {
-    // GitHub occasionally returns plain text or HTML for proxy failures.
-  }
-  return text.trim() || `GitHub request failed (${response.status}).`;
-}
-
-async function githubFetch(
-  path: string,
-  token: string,
-  init: RequestInit = {},
-  options: { allowNotFound?: boolean } = {},
-): Promise<Response> {
-  const method = (init.method ?? "GET").toUpperCase();
-  const headers = new Headers(init.headers);
-  headers.set("Accept", "application/vnd.github+json");
-  headers.set("Authorization", `Bearer ${token}`);
-  headers.set("X-GitHub-Api-Version", "2022-11-28");
-  // GitHub requires a User-Agent. Browsers send one automatically (and ignore
-  // this override: it is a forbidden header name), but Cloudflare Workers'
-  // fetch() does not, so the server-side session code needs it explicitly.
-  headers.set("User-Agent", "akcstudio-grimorio-admin");
-  if (init.body && !headers.has("Content-Type")) {
-    headers.set("Content-Type", "application/json");
-  }
-
-  const response = await fetch(`${API_BASE}${path}`, {
-    ...init,
-    method,
-    headers,
-    ...(method === "GET" ? { cache: "no-store" as const } : {}),
-  });
-
-  if (options.allowNotFound && response.status === 404) return response;
-  if (!response.ok) {
-    throw new GithubApiError(response.status, await readErrorMessage(response));
-  }
-  return response;
-}
-
-async function githubJson<T>(
-  path: string,
-  token: string,
-  init: RequestInit = {},
-): Promise<T> {
-  const response = await githubFetch(path, token, init);
-  return (await response.json()) as T;
-}
-
-function repoPath(config: AdminRepoConfig): string {
-  return `/repos/${config.owner}/${config.repo}`;
-}
-
-function contentsPath(
-  config: AdminRepoConfig,
-  path: string,
-  ref: string = config.branch,
-): string {
-  return `${repoPath(config)}/contents/${path}?ref=${encodeURIComponent(ref)}`;
-}
+const posts = createContentRepository<
+  PostFrontmatter,
+  PostSummary,
+  PostLanguage
+>({
+  root: CONTENT_ROOT,
+  path: postPath,
+  parse: parsePostSource,
+  serialize: serializePost,
+  validate: validateFrontmatter,
+  summarize: summarizePost,
+  compare: comparePosts,
+  commits: {
+    create: (lang, slug) => `cms: create posts/${lang}/${slug}.md`,
+    update: (lang, slug) => `cms: update posts/${lang}/${slug}.md`,
+    delete: (lang, slug) => `cms: delete posts/${lang}/${slug}.md`,
+  },
+  notFound: (lang, slug) =>
+    `posts/${lang}/${slug}.md does not exist (it was already deleted).`,
+  alreadyExists: (lang, slug) =>
+    `A post with slug "${slug}" already exists in ${lang}.`,
+});
 
 export async function validateToken(
   config: AdminRepoConfig,
@@ -352,39 +259,48 @@ export async function verifyWriteAccess(
   }
 }
 
-export async function listPosts(
+export function listPosts(
   config: AdminRepoConfig,
   token: string,
   lang: PostLanguage,
   ref?: string,
 ): Promise<PostSummary[]> {
-  const items = await githubJson<ContentsItem[]>(
-    contentsPath(config, `${CONTENT_ROOT}/${lang}`, ref),
-    token,
-  );
-  const files = items.filter(
-    (item) =>
-      item.type === "file" &&
-      item.name.endsWith(".md") &&
-      !item.name.startsWith("_"),
-  );
+  return posts.list(config, token, lang, ref);
+}
 
-  const posts = await Promise.all(
-    files.map(async (item) => {
-      const slug = item.name.replace(/\.md$/, "");
-      try {
-        const post = await getPost(config, token, lang, slug, ref);
-        return summarize(post);
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        throw new Error(`Could not read posts/${lang}/${slug}.md: ${message}`);
-      }
-    }),
-  );
+export function getPost(
+  config: AdminRepoConfig,
+  token: string,
+  lang: PostLanguage,
+  slug: string,
+  ref?: string,
+): Promise<PostFile> {
+  return posts.get(config, token, lang, slug, ref);
+}
 
-  return posts.sort(
-    (a, b) => b.date.localeCompare(a.date) || a.title.localeCompare(b.title),
-  );
+export function savePost(
+  config: AdminRepoConfig,
+  token: string,
+  input: SavePostInput,
+): Promise<SavePostResult> {
+  return posts.save(config, token, input);
+}
+
+export function createPost(
+  config: AdminRepoConfig,
+  token: string,
+  input: CreatePostInput,
+): Promise<CreatePostResult> {
+  return posts.create(config, token, input);
+}
+
+export function deletePost(
+  config: AdminRepoConfig,
+  token: string,
+  lang: PostLanguage,
+  slug: string,
+): Promise<DeletePostResult> {
+  return posts.remove(config, token, lang, slug);
 }
 
 export async function listTagCatalog(
@@ -515,203 +431,6 @@ export async function commitTagChange(
   };
 }
 
-export async function getPost(
-  config: AdminRepoConfig,
-  token: string,
-  lang: PostLanguage,
-  slug: string,
-  ref?: string,
-): Promise<PostFile> {
-  const path = postPath(lang, slug);
-  const file = await githubJson<ContentsFile>(
-    contentsPath(config, path, ref),
-    token,
-  );
-  if (file.type !== "file" || typeof file.content !== "string") {
-    throw new Error(`GitHub did not return file content for ${path}.`);
-  }
-  const parsed = parsePostSource(decodeBase64(file.content), lang);
-  return {
-    lang,
-    slug,
-    path,
-    sha: file.sha,
-    frontmatter: parsed.frontmatter,
-    body: parsed.body,
-    unknownFrontmatter: parsed.unknownFrontmatter,
-  };
-}
-
-export async function savePost(
-  config: AdminRepoConfig,
-  token: string,
-  input: SavePostInput,
-): Promise<SavePostResult> {
-  const validation = validateFrontmatter(input.frontmatter, input.lang);
-  if (!validation.ok) {
-    const details = Object.entries(validation.errors)
-      .map(([field, message]) => `${field}: ${message}`)
-      .join(" ");
-    throw new Error(`Invalid frontmatter. ${details}`);
-  }
-
-  const path = postPath(input.lang, input.slug);
-  // Read the current file to tell a real edit from a save with no changes.
-  // The PUT still uses the client's sha, so a stale edit keeps getting a 409.
-  const current = await getPost(config, token, input.lang, input.slug);
-  const unknownFrontmatter =
-    input.unknownFrontmatter ?? current.unknownFrontmatter;
-  const unchangedFrontmatter: PostFrontmatter = {
-    ...validation.value,
-    ...(current.frontmatter.updated
-      ? { updated: current.frontmatter.updated }
-      : {}),
-  };
-  const unchanged =
-    serializePost(unchangedFrontmatter, input.body, unknownFrontmatter) ===
-    serializePost(
-      current.frontmatter,
-      current.body,
-      current.unknownFrontmatter,
-    );
-
-  if (unchanged) {
-    return {
-      sha: current.sha,
-      commitSha: null,
-      changed: false,
-      frontmatter: unchangedFrontmatter,
-    };
-  }
-
-  const frontmatter = { ...validation.value, updated: today() };
-  const response = await githubJson<ContentsPutResponse>(
-    `${repoPath(config)}/contents/${path}`,
-    token,
-    {
-      method: "PUT",
-      body: JSON.stringify({
-        message: `cms: update posts/${input.lang}/${input.slug}.md`,
-        content: encodeBase64(
-          serializePost(frontmatter, input.body, unknownFrontmatter),
-        ),
-        branch: config.branch,
-        sha: input.sha,
-      }),
-    },
-  );
-
-  return {
-    sha: response.content.sha,
-    commitSha: response.commit.sha,
-    changed: true,
-    frontmatter,
-  };
-}
-
-export async function createPost(
-  config: AdminRepoConfig,
-  token: string,
-  input: CreatePostInput,
-): Promise<CreatePostResult> {
-  if (!isValidSlug(input.slug)) {
-    throw new Error(
-      "Slug must be lowercase kebab-case, for example: my-first-post.",
-    );
-  }
-
-  const validation = validateFrontmatter(input.frontmatter, input.lang);
-  if (!validation.ok) {
-    const details = Object.entries(validation.errors)
-      .map(([field, message]) => `${field}: ${message}`)
-      .join(" ");
-    throw new Error(`Invalid frontmatter. ${details}`);
-  }
-
-  const path = postPath(input.lang, input.slug);
-  const existing = await githubFetch(
-    contentsPath(config, path),
-    token,
-    {},
-    { allowNotFound: true },
-  );
-  await existing.text();
-  if (existing.status !== 404) {
-    throw new GithubApiError(
-      409,
-      `A post with slug "${input.slug}" already exists in ${input.lang}.`,
-    );
-  }
-
-  const response = await githubJson<ContentsPutResponse>(
-    `${repoPath(config)}/contents/${path}`,
-    token,
-    {
-      method: "PUT",
-      body: JSON.stringify({
-        message: `cms: create posts/${input.lang}/${input.slug}.md`,
-        content: encodeBase64(serializePost(validation.value, input.body, {})),
-        branch: config.branch,
-      }),
-    },
-  );
-
-  return {
-    lang: input.lang,
-    slug: input.slug,
-    path,
-    sha: response.content.sha,
-    commitSha: response.commit.sha,
-  };
-}
-
-/**
- * Delete a single post file. DELETE needs the current blob sha, so the file is
- * read first; a 404 on that read means the post is already gone and is
- * surfaced as a GithubApiError(404) for the caller to treat as success.
- */
-export async function deletePost(
-  config: AdminRepoConfig,
-  token: string,
-  lang: PostLanguage,
-  slug: string,
-): Promise<DeletePostResult> {
-  const path = postPath(lang, slug);
-  const file = await githubFetch(
-    contentsPath(config, path),
-    token,
-    {},
-    { allowNotFound: true },
-  );
-  if (file.status === 404) {
-    throw new GithubApiError(
-      404,
-      `posts/${lang}/${slug}.md does not exist (it was already deleted).`,
-    );
-  }
-  const { sha } = (await file.json()) as ContentsFile;
-
-  const response = await githubJson<ContentsDeleteResponse>(
-    `${repoPath(config)}/contents/${path}`,
-    token,
-    {
-      method: "DELETE",
-      body: JSON.stringify({
-        message: `cms: delete posts/${lang}/${slug}.md`,
-        sha,
-        branch: config.branch,
-      }),
-    },
-  );
-
-  return {
-    lang,
-    slug,
-    path,
-    commitSha: response.commit.sha,
-  };
-}
-
 // The Deploy workflow is the one that changes what a visitor sees; the admin
 // indicator tracks it and ignores the parallel Quality checks run.
 const DEPLOY_WORKFLOW_PATH = ".github/workflows/deploy.yml";
@@ -755,19 +474,5 @@ export async function listDeployRuns(
     htmlUrl: latest.html_url ?? "",
     runStartedAt: latest.run_started_at ?? null,
     updatedAt: latest.updated_at ?? latest.created_at ?? "",
-  };
-}
-
-function summarize(post: PostFile): PostSummary {
-  return {
-    lang: post.lang,
-    slug: post.slug,
-    title: post.frontmatter.title,
-    date: post.frontmatter.date,
-    category: post.frontmatter.category,
-    tags: post.frontmatter.tags,
-    draft: post.frontmatter.draft,
-    updated: post.frontmatter.updated,
-    sha: post.sha,
   };
 }

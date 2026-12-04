@@ -4,7 +4,7 @@ import {
   type Category,
 } from "../data/post-options";
 import {
-  FRONTMATTER_FIELDS,
+  POST_FRONTMATTER_FIELDS,
   parseFrontmatterSource,
   serializePostSource,
 } from "./frontmatter-format.js";
@@ -37,7 +37,7 @@ export type FrontmatterValidation =
   | { ok: false; errors: FrontmatterErrors };
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
-const KNOWN_FRONTMATTER_FIELDS = new Set<string>(FRONTMATTER_FIELDS);
+const KNOWN_FRONTMATTER_FIELDS = new Set<string>(POST_FRONTMATTER_FIELDS);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);

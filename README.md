@@ -77,7 +77,7 @@ The site has two Markdown collections, each with its own schema and publishing f
 | Type         | Format              | Where                                                  | Publishing flow                                                                                                                             |
 | ------------ | ------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Posts**    | Markdown collection | `src/content/posts/en/`, `src/content/posts/es/`       | Scaffold with `pnpm new-post`, create from `/admin/` or Pages CMS, edit the frontmatter and body, set `draft: false`, then build and deploy |
-| **Projects** | Markdown collection | `src/content/projects/en/`, `src/content/projects/es/` | Create or edit from Pages CMS, set `kind` (`project`, `product` or `service`), set `draft: false`, then build and deploy                    |
+| **Projects** | Markdown collection | `src/content/projects/en/`, `src/content/projects/es/` | Create or edit from `/admin/` or Pages CMS, set `kind` (`project`, `product` or `service`), set `draft: false`, then build and deploy       |
 
 Both collections go through Astro's content collections and schema validation. An article can point to one project with the optional `project` slug, and the project page lists the posts that reference it as a Map of Content. Everything else (site name, navigation, UI copy, theme colors) is configuration rather than content; see [Make it yours](#make-it-yours).
 
@@ -178,7 +178,7 @@ The admin authenticates through a GitHub App and a server session: no GitHub tok
 3. For local development, create a `.dev.vars` file at the root (already gitignored) with the same two variables; `astro dev` reads it through the Cloudflare Vite plugin.
 4. Open `/admin/` and press **Connect with GitHub**. The session lives in the Worker (KV binding `SESSION`) behind an `httpOnly` cookie and lasts 90 days; the browser only ever receives an 8-hour access token, kept in memory.
 
-The editor can list English and Spanish posts (including drafts), edit frontmatter and the Markdown body, and show a preview. The preview renders `mermaid` fences the same way the public article does. **New post** creates a single file in the language you choose: enter the title, description, body and metadata, use **Generate from title** if you want the slug derived automatically, and create the post as a draft. To translate a post, create the same slug in the other language. Every save and creation commits directly to `master` and triggers the normal deploy workflow. In the editor header, the `{lang}/{slug}` path links to the public post (`/en/posts/{slug}/` or `/es/posts/{slug}/`) and opens it in a new tab; drafts keep it as plain text because they have no public page.
+The editor can list English and Spanish posts and projects (including drafts), edit frontmatter and the Markdown body, and show a preview. The preview renders `mermaid` fences the same way the public article does. **New post** creates a single file in the language you choose: enter the title, description, body and metadata, use **Generate from title** if you want the slug derived automatically, and create the post as a draft. To translate a post, create the same slug in the other language. Every save and creation commits directly to `master` and triggers the normal deploy workflow. In the editor header, the `{lang}/{slug}` path links to the public post (`/en/posts/{slug}/` or `/es/posts/{slug}/`) and opens it in a new tab; drafts keep it as plain text because they have no public page.
 
 Tags are edited as chips: press **Enter** to add the text in the input, use the `×` on a chip to remove it, and **Backspace** in an empty input removes the last one. Commas are part of a tag, not a separator.
 
@@ -195,7 +195,8 @@ If a post exists only in one language and you open its URL under the other langu
 Limitations:
 
 - There is no image upload. Reference files that already exist under `public/`.
-- Posts cannot be renamed, and the slug is fixed after creation. Use Pages CMS for that.
+- Posts and projects cannot be renamed, and the slug is fixed after creation. Use Pages CMS for that.
+- Deleting a project does not rewrite the `project` field in posts that reference it.
 - The preview is approximate and does not render Astro-specific components or directives, but it does render `mermaid` fences like the public article.
 - The interface is English-only.
 - The 404 shortcut only appears in browsers where you signed in (a non-secret `grimorio.admin` flag; the session itself is what authorizes anything).
@@ -206,6 +207,16 @@ The admin still produces ordinary Markdown files, so `pnpm check` validates the 
 If the admin reports **GitHub denied access**, the session is valid but cannot write to the repository. Check that the GitHub App is installed on this repository with **Contents: Read and write** and that your account has write access. If the admin reports that the token was rejected, also check that `master` does not block direct pushes.
 
 > The previous flow used a fine-grained personal access token (`AKC Studio Grimorio admin`) pasted into the browser and stored in `localStorage`. That flow is gone; revoke any token you created for it.
+
+### Editing projects from `/admin/`
+
+The **Projects** tab lists every project, product and service in `src/content/projects/{en,es}`, including drafts. Filter by language, `kind` (`project`, `product` or `service`) and `status` (`idea`, `active`, `paused`, `shipped` or `archived`), or search by title, slug, tech or tag. A published project links to `/<lang>/projects/<slug>/`; a draft stays unlinked.
+
+**New project** creates one Markdown file in the chosen language, always as a draft. The form edits the same fields as the frontmatter: title, description, date, kind, status, template, URL, repository, icon, tech, tags, featured, order and body. The template defaults to `moc` for projects and `landing` for products and services; changing the kind follows that default until you choose a template by hand. **Generate from title** derives the slug. Tech and tags use the same chip editor as post tags.
+
+**Translate** appears on a project that has no counterpart in the other language. It opens the creator prefilled with the original title, description, date, kind, status, template, links, icon, tech, tags, featured flag and body, and uses the same slug so the language switch links both versions.
+
+**Delete project** shows the exact path (`src/content/projects/{lang}/{slug}.md`) before the second click and commits `cms: delete projects/{lang}/{slug}.md`. The translation is untouched. Posts that reference the deleted project keep their `project` field; the project page is gone, so that reference no longer has a destination.
 
 ### Adding a project, product or service
 
@@ -238,7 +249,7 @@ draft: false
 - `tech` renders as small pills, and `tags` link to the public tag filter.
 - `order` is optional and sorts the index before the date (lower numbers first).
 - Only entries with `draft: false` are built. The page copy lives in the `projects.*` keys of `src/i18n/*.json`, and the navigation entry in `src/site.config.json`.
-- The custom `/admin/` is article-only. Edit projects from Pages CMS or directly in Markdown.
+- Projects, products and services can also be edited from the **Projects** tab of `/admin/`, or directly in Markdown.
 - The current entries are examples. Replace them with your own projects.
 
 ### Publishing content

@@ -2,19 +2,34 @@
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import AdminApp from "../../components/admin/AdminApp.vue";
 import { categoryNames } from "../../data/post-options";
+import {
+  projectKinds,
+  projectStatuses,
+  projectTemplates,
+} from "../../data/project-options";
 import { getAdminRepoConfig } from "../../lib/admin-config";
 
 const repo = getAdminRepoConfig();
 const categories = [...categoryNames];
+const kinds = [...projectKinds];
+const statuses = [...projectStatuses];
+const templates = [...projectTemplates];
 ---
 
 <BaseLayout
   title="Admin"
-  description="Edit the posts in this site with a GitHub token."
+  description="Edit the posts and projects in this site with a GitHub session."
   noindex
 >
   <section class="card admin-page">
-    <AdminApp client:load repo={repo} categories={categories} />
+    <AdminApp
+      client:load
+      repo={repo}
+      categories={categories}
+      projectKinds={kinds}
+      projectStatuses={statuses}
+      projectTemplates={templates}
+    />
   </section>
 </BaseLayout>
 
