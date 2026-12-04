@@ -1,6 +1,6 @@
 ---
 import { render } from "astro:content";
-import { defaultLanguage, languages, type Language } from "../../../i18n";
+import { languages, type Language } from "../../../i18n";
 import ProjectLayout from "../../../layouts/ProjectLayout.astro";
 import { getPosts, summarize } from "../../../lib/posts";
 import {
@@ -15,10 +15,7 @@ export async function getStaticPaths() {
     await Promise.all(
       languages.map(async (lang) =>
         (await getProjectEntries(lang)).map((project) => ({
-          params: {
-            lang: lang === defaultLanguage ? undefined : lang,
-            slug: getProjectId(project),
-          },
+          params: { lang, slug: getProjectId(project) },
           props: { project, lang },
         })),
       ),

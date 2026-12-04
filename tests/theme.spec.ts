@@ -4,7 +4,7 @@ import { useTranslations } from "../src/i18n";
 const t = useTranslations("en");
 
 for (const reducedMotion of ["no-preference", "reduce"] as const) {
-  for (const path of ["/", "/posts/"]) {
+  for (const path of ["/en/", "/en/posts/"]) {
     test(`Theme colors switch together (${reducedMotion}, ${path})`, async ({
       page,
       isMobile,

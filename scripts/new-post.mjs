@@ -3,10 +3,10 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
+import { languages } from "../src/i18n/locales.js";
 import { serializePostSource } from "../src/lib/frontmatter-format.js";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
-const languages = ["en", "es"];
 
 function fail(message) {
   console.error(`new-post: ${message}`);

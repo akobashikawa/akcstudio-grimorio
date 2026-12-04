@@ -1,0 +1,24 @@
+---
+import { defaultLanguage, localizePath } from "../i18n";
+
+const target = localizePath(defaultLanguage, "/");
+const canonical = new URL(target, Astro.site);
+---
+
+<!doctype html>
+<html lang={defaultLanguage}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, follow" />
+    <link rel="canonical" href={canonical} />
+    <meta http-equiv="refresh" content={`0;url=${target}`} />
+    <title>Redirecting…</title>
+  </head>
+  <body>
+    <a href={target}>Continue to the site</a>
+    <script is:inline define:vars={{ target }}>
+      location.replace(target);
+    </script>
+  </body>
+</html>

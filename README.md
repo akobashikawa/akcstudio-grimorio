@@ -12,7 +12,7 @@ A fast, bilingual blog theme for Astro, built for writing of any kind: guides, n
 
 ## Features
 
-- **Bilingual.** English at `/`, Spanish at `/es/`, with a language switch that keeps you on the same page. Change the default or add/drop a language from one config file.
+- **Bilingual.** English at `/en/`, Spanish at `/es/`, with a language switch that keeps you on the same page. `/` redirects to the default language; change the default or add/drop a language from one config file.
 - **Writing-first.** Markdown posts with categories, tags, a monthly archive, and pagination. Pair a post across languages by giving both files the same name.
 - **Search.** Client-side full-text search over every post, opened with `Ctrl` / `⌘ + K`.
 - **Light and dark.** Theme toggle that respects the system preference and `prefers-reduced-motion`, with no flash on load.
@@ -62,7 +62,7 @@ src/
 ├─ content/posts/     Your posts, as es/ and en/ Markdown
 ├─ content/projects/  Project, product and service hubs (MOCs)
 ├─ data/              Category and project option helpers
-├─ i18n/              UI strings (es.json, en.json) + language config
+├─ i18n/              UI strings (es.json, en.json), locale and routing config
 ├─ layouts/           Base and blog layouts
 ├─ lib/               Image generation, post helpers
 ├─ pages/             Routes, feeds, sitemap, OG/banner endpoints
@@ -178,13 +178,13 @@ The admin authenticates through a GitHub App and a server session: no GitHub tok
 3. For local development, create a `.dev.vars` file at the root (already gitignored) with the same two variables; `astro dev` reads it through the Cloudflare Vite plugin.
 4. Open `/admin/` and press **Connect with GitHub**. The session lives in the Worker (KV binding `SESSION`) behind an `httpOnly` cookie and lasts 90 days; the browser only ever receives an 8-hour access token, kept in memory.
 
-The editor can list English and Spanish posts (including drafts), edit frontmatter and the Markdown body, and show a preview. The preview renders `mermaid` fences the same way the public article does. **New post** creates a single file in the language you choose: enter the title, description, body and metadata, use **Generate from title** if you want the slug derived automatically, and create the post as a draft. To translate a post, create the same slug in the other language. Every save and creation commits directly to `master` and triggers the normal deploy workflow. In the editor header, the `{lang}/{slug}` path links to the public post (`/posts/{slug}/` or `/es/posts/{slug}/`) and opens it in a new tab; drafts keep it as plain text because they have no public page.
+The editor can list English and Spanish posts (including drafts), edit frontmatter and the Markdown body, and show a preview. The preview renders `mermaid` fences the same way the public article does. **New post** creates a single file in the language you choose: enter the title, description, body and metadata, use **Generate from title** if you want the slug derived automatically, and create the post as a draft. To translate a post, create the same slug in the other language. Every save and creation commits directly to `master` and triggers the normal deploy workflow. In the editor header, the `{lang}/{slug}` path links to the public post (`/en/posts/{slug}/` or `/es/posts/{slug}/`) and opens it in a new tab; drafts keep it as plain text because they have no public page.
 
 Tags are edited as chips: press **Enter** to add the text in the input, use the `×` on a chip to remove it, and **Backspace** in an empty input removes the last one. Commas are part of a tag, not a separator.
 
 **Delete post** removes a post from the trash icon in the list or from the editor. The first click shows the exact file path (`src/content/posts/{lang}/{slug}.md`); the second one commits `cms: delete posts/{lang}/{slug}.md`. Only the file you confirm is deleted — a translation of the same slug in the other language stays untouched, and the content lives on in the Git history if you change your mind. If the post is already gone, the admin reports it instead of failing.
 
-**Manage tags** opens a catalog of every tag used by `src/content/posts/{en,es}` (drafts included) with English, Spanish and total counts. **Rename** edits the name in place; **Delete** removes it. Both actions show the exact files they will change before writing, and publish every affected post in one atomic commit (`cms: rename tag Astro to AstroJS` or `cms: delete tag test`) through the Git Data API. Renaming to an existing tag merges the lists and drops only the duplicate of that tag; a post left without tags is written as `tags: []`. Matching is case-sensitive (`Astro` and `astro` are different tags), `updated` is left untouched, and if the branch moves between the preview and the write nothing is published: refresh and try again. The `English` and `Spanish` counts link to the public archive filtered by that tag (`/posts/?tag=…` and `/es/posts/?tag=…`); a `0` is not a link. This view does not create standalone tags, add tag pages, or keep an undo history; Git already stores the commit.
+**Manage tags** opens a catalog of every tag used by `src/content/posts/{en,es}` (drafts included) with English, Spanish and total counts. **Rename** edits the name in place; **Delete** removes it. Both actions show the exact files they will change before writing, and publish every affected post in one atomic commit (`cms: rename tag Astro to AstroJS` or `cms: delete tag test`) through the Git Data API. Renaming to an existing tag merges the lists and drops only the duplicate of that tag; a post left without tags is written as `tags: []`. Matching is case-sensitive (`Astro` and `astro` are different tags), `updated` is left untouched, and if the branch moves between the preview and the write nothing is published: refresh and try again. The `English` and `Spanish` counts link to the public archive filtered by that tag (`/en/posts/?tag=…` and `/es/posts/?tag=…`); a `0` is not a link. This view does not create standalone tags, add tag pages, or keep an undo history; Git already stores the commit.
 
 If a post exists only in one language and you open its URL under the other language while signed in, the 404 page shows a button to create the missing version. The form opens prefilled with the original title, description, date, category, tags, featured flag and body, and always starts as a draft so you can translate it before publishing.
 
@@ -209,7 +209,7 @@ If the admin reports **GitHub denied access**, the session is valid but cannot w
 
 ### Adding a project, product or service
 
-Create `src/content/projects/<lang>/<slug>.md`. The index is served at `/projects/` and `/es/projects/`; each card opens `/<lang>/projects/<slug>/`, a Map of Content that lists the published posts whose `project` frontmatter matches that slug.
+Create `src/content/projects/<lang>/<slug>.md`. The index is served at `/en/projects/` and `/es/projects/`; each card opens `/<lang>/projects/<slug>/`, a Map of Content that lists the published posts whose `project` frontmatter matches that slug.
 
 ```yaml
 ---
@@ -257,7 +257,9 @@ The three example categories are `guides`, `notes`, and `stories`. To change the
 
 ### Changing languages
 
-Languages are declared in `src/i18n/index.ts` (`languages` and `defaultLanguage`). To run the site in a single language, keep one entry; to swap the default, change `defaultLanguage`. Keep the sitemap locales and `publishedPages` paths in `astro.config.mjs` in sync, and update the two collections in `.pages.yml`.
+Languages and their regional tags are declared in `src/i18n/locales.js` (`languages`, `defaultLanguage`, `locales`, `ogLocales`). Every language is served under `/{lang}/`; `/` redirects to `defaultLanguage`. To swap the default, change `defaultLanguage` and the first rule of `public/_redirects`; no page route changes. Adding or removing a language also means updating the two collections in `.pages.yml` and the UI dictionaries in `src/i18n/*.json`.
+
+Former default-language URLs such as `/posts/<slug>/` live in `public/_redirects` as `301` rules. Keep those rules while old links may exist; they do not affect the prefixed routes.
 
 ## Deployment
 

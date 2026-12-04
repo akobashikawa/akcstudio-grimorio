@@ -2,15 +2,15 @@ import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
 const pages = [
-  "/",
-  "/posts/",
-  "/posts/welcome/",
-  "/about/",
-  "/projects/",
+  "/en/",
+  "/en/posts/",
+  "/en/posts/welcome/",
+  "/en/about/",
+  "/en/projects/",
   "/es/",
   "/es/posts/",
   "/es/posts/welcome/",
-  "/a-page-that-does-not-exist/",
+  "/en/a-page-that-does-not-exist/",
   "/es/a-page-that-no-existe/",
 ];
 

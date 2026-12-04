@@ -3,11 +3,10 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join, relative } from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
+import { languages } from "../src/i18n/locales.js";
 import { isCanonicalSource } from "../src/lib/frontmatter-format.js";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
-const languages = ["en", "es"];
-const defaultLanguage = "en";
 const problems = [];
 const warnings = [];
 let unpaired = 0;
@@ -75,11 +74,7 @@ for (const lang of languages) {
     }
     const declared = field(data, "lang");
     if (!declared) {
-      if (lang !== defaultLanguage) {
-        problems.push(
-          `${path}: missing "lang: ${lang}" (the default is ${defaultLanguage})`,
-        );
-      }
+      problems.push(`${path}: missing "lang: ${lang}"`);
     } else if (declared !== lang) {
       problems.push(
         `${path}: lang is "${declared}" but the file is in ${lang}/`,

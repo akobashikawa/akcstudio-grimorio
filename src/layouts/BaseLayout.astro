@@ -67,6 +67,11 @@ const otherLanguage = languages.find((language) => language !== lang)!;
 const otherLanguageUrl = availableLanguages.includes(otherLanguage)
   ? localizePath(otherLanguage, basePath)
   : localizePath(otherLanguage, fallbackLanguagePath);
+// Prefer the configured default for x-default; a page that only exists in
+// another language points there instead of omitting the signal.
+const xDefaultLanguage = availableLanguages.includes(defaultLanguage)
+  ? defaultLanguage
+  : availableLanguages[0];
 const pageTitle = title
   ? `${title} · ${siteInfo.title}`
   : `${siteInfo.title} · ${siteInfo.titleSuffix}`;
@@ -215,11 +220,11 @@ const jsonLd = JSON.stringify({
           href={absolute(localizePath(language, basePath))}
         />
       ))}
-    {!noindex && availableLanguages.includes(defaultLanguage) && (
+    {!noindex && xDefaultLanguage && (
       <link
         rel="alternate"
         hreflang="x-default"
-        href={absolute(localizePath(defaultLanguage, basePath))}
+        href={absolute(localizePath(xDefaultLanguage, basePath))}
       />
     )}
     <meta property="og:type" content={article ? "article" : "website"} />

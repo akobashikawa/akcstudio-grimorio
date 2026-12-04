@@ -9,10 +9,12 @@ import { fileURLToPath } from "node:url";
 import { loadEnv } from "vite";
 
 import cloudflare from "@astrojs/cloudflare";
+import { defaultLanguage, languages, locales } from "./src/i18n/locales.js";
+import { localizePath } from "./src/i18n/routing.js";
 
 // Workers serves the closest literal `404.html` when `not_found_handling` is
-// "404-page", but Astro writes the Spanish route to `es/404/index.html`.
-// Mirror that file as `es/404.html` so misses under `/es/` stay in Spanish.
+// "404-page", but Astro writes each localized route to `<lang>/404/index.html`.
+// Mirror those files as `<lang>/404.html` so misses stay in the right language.
 /** @returns {import("astro").AstroIntegration} */
 function localized404() {
   return {
@@ -56,25 +58,12 @@ if (
 // sitemap can tell search engines which pages changed.
 /** @type {Map<string, Date>} */
 const lastModified = new Map();
-// Every page that exists, so sitemap alternates never point to a missing URL.
-const publishedPages = new Set([
-  "/",
-  "/about/",
-  "/projects/",
-  "/posts/",
-  "/es/",
-  "/es/about/",
-  "/es/projects/",
-  "/es/posts/",
-]);
-for (const lang of ["es", "en"]) {
+for (const lang of languages) {
   const dir = `./src/content/posts/${lang}`;
   for (const file of readdirSync(dir).filter((name) => name.endsWith(".md"))) {
     const frontmatter = readFileSync(`${dir}/${file}`, "utf8").split("---")[1];
     if (/^draft:\s*true/m.test(frontmatter)) continue;
-    const prefix = lang === "en" ? "" : `/${lang}`;
-    const pagePath = `${prefix}/posts/${file.replace(/\.md$/, "")}/`;
-    publishedPages.add(pagePath);
+    const pagePath = localizePath(lang, `/posts/${file.replace(/\.md$/, "")}/`);
     const date =
       /^updated:\s*(\S+)/m.exec(frontmatter)?.[1] ??
       /^date:\s*(\S+)/m.exec(frontmatter)?.[1];
@@ -82,14 +71,14 @@ for (const lang of ["es", "en"]) {
     lastModified.set(pagePath, new Date(date));
   }
 }
-/** Newest post date for the English ("") or Spanish ("/es/") listings. */
-const newest = (/** @type {string} */ prefix) =>
-  [...lastModified]
-    .filter(([path]) =>
-      prefix ? path.startsWith(prefix) : !path.startsWith("/es/"),
-    )
+/** Newest post date for one language's home or listing page. */
+const newest = (/** @type {"en" | "es"} */ lang) => {
+  const prefix = localizePath(lang, "/");
+  return [...lastModified]
+    .filter(([path]) => path.startsWith(prefix))
     .map(([, date]) => date)
     .sort((a, b) => b.valueOf() - a.valueOf())[0];
+};
 
 // https://astro.build/config
 export default defineConfig({
@@ -137,30 +126,28 @@ export default defineConfig({
     localized404(),
     sitemap({
       // Link each page to its translation for search engines.
-      i18n: { defaultLocale: "en", locales: { es: "es-ES", en: "en-US" } },
-      filter: (page) =>
-        ![
-          "/404/",
-          "/404.html",
-          "/es/404/",
-          "/es/404.html",
-          "/admin/",
-          "/admin",
-        ].includes(new URL(page).pathname),
+      i18n: { defaultLocale: defaultLanguage, locales },
+      filter: (page) => {
+        const path = new URL(page).pathname;
+        if (["/", "/404/", "/404.html", "/admin/", "/admin"].includes(path)) {
+          return false;
+        }
+        return !languages.some((lang) =>
+          [
+            localizePath(lang, "/404/"),
+            localizePath(lang, "/404.html"),
+          ].includes(path),
+        );
+      },
       serialize(item) {
         const path = new URL(item.url).pathname;
         const page = { ...item };
-        if (page.links) {
-          const links = page.links.filter((link) =>
-            publishedPages.has(new URL(link.url).pathname),
-          );
-          if (links.length > 1) page.links = links;
-          else delete page.links;
-        }
-        const listing = /^\/(es\/)?(posts\/)?$/.exec(path);
-        const date = listing
-          ? newest(listing[1] ? "/es/" : "")
-          : lastModified.get(path);
+        const listing = languages.find((lang) =>
+          [localizePath(lang, "/"), localizePath(lang, "/posts/")].includes(
+            path,
+          ),
+        );
+        const date = listing ? newest(listing) : lastModified.get(path);
         if (date) page.lastmod = date.toISOString();
         return page;
       },
