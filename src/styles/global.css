@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @plugin "@iconify/tailwind4";
+@source not "../../specs";
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {

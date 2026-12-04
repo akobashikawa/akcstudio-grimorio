@@ -248,7 +248,7 @@ draft: false
 ```
 
 - `kind` says what it is; `template` says how it looks. Projects default to `moc`, products and services to `landing`.
-- `url` and `repo` open in a new tab. `icon` is optional; without it the card uses the icon for its `kind`.
+- `url` and `repo` open in a new tab. `icon` is optional and uses an Iconify class such as `icon-[lucide--package]` or `icon-[simple-icons--astro]`; without it the card uses the icon for its `kind`. Only the Lucide and Simple Icons sets are installed, and the admin form links to both catalogs.
 - `tech` renders as small pills, and `tags` link to the public tag filter.
 - `order` is optional and sorts the index before the date (lower numbers first).
 - Only entries with `draft: false` are built. The page copy lives in the `projects.*` keys of `src/i18n/*.json`, and the navigation entry in `src/site.config.json`.

@@ -1,6 +1,6 @@
 # SPEC 19 — Referencia de iconos en los formularios de proyecto
 
-> **Status:** Approved
+> **Status:** Implemented
 > **Kind:** Feature
 > **Refactor:** —
 > **Depends on:** SPEC 17
