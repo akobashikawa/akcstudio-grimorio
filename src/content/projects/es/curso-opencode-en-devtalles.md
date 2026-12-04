@@ -10,9 +10,10 @@ status: active
 template: moc
 tech:
   - OpenCode
+  - SDD
 tags:
-  - opencode, ss
-  - ssd
+  - opencode
+  - sdd
 featured: false
 draft: false
 ---
