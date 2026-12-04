@@ -20,6 +20,7 @@ import {
   type ProjectFrontmatterErrors,
 } from "../../lib/project-frontmatter";
 import MarkdownPreview from "./MarkdownPreview.vue";
+import ProjectIconField from "./ProjectIconField.vue";
 import TagListInput from "./TagListInput.vue";
 
 const props = defineProps<{
@@ -420,18 +421,12 @@ async function save() {
             {{ errors.repo }}
           </small>
         </label>
-        <label class="admin-field">
-          <span>Icon</span>
-          <input
-            v-model="form.icon"
-            type="text"
-            placeholder="icon-[lucide--package]"
-            :class="{ invalid: errors.icon }"
-          />
-          <small v-if="errors.icon" class="admin-field-error">
-            {{ errors.icon }}
-          </small>
-        </label>
+        <ProjectIconField
+          id="admin-project-icon"
+          v-model="form.icon"
+          :invalid="Boolean(errors.icon)"
+          :error="errors.icon"
+        />
       </div>
 
       <div class="admin-chip-grid">

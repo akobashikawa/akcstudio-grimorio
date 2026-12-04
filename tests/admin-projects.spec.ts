@@ -406,6 +406,47 @@ async function openProjects(
   return calls;
 }
 
+async function expectIconCatalogLinks(page: Page): Promise<void> {
+  const lucide = page.getByRole("link", { name: "Lucide", exact: true });
+  await expect(lucide).toHaveAttribute(
+    "href",
+    "https://icon-sets.iconify.design/lucide/",
+  );
+  await expect(lucide).toHaveAttribute("target", "_blank");
+  await expect(lucide).toHaveAttribute("rel", "noreferrer");
+
+  const simpleIcons = page.getByRole("link", {
+    name: "Simple Icons",
+    exact: true,
+  });
+  await expect(simpleIcons).toHaveAttribute(
+    "href",
+    "https://icon-sets.iconify.design/simple-icons/",
+  );
+  await expect(simpleIcons).toHaveAttribute("target", "_blank");
+  await expect(simpleIcons).toHaveAttribute("rel", "noreferrer");
+
+  await expect(page.getByLabel("Icon", { exact: true })).toHaveAttribute(
+    "placeholder",
+    "icon-[lucide--package]",
+  );
+
+  const iconField = page
+    .locator(".admin-field")
+    .filter({ has: page.getByLabel("Icon", { exact: true }) });
+  const help = iconField.locator(".admin-field-help");
+  // Split the examples so the Tailwind icon plugin does not treat them as
+  // real icon candidates.
+  const lucideExample = ["icon-[lucide--", "name]"].join("");
+  const simpleIconsExample = ["icon-[simple-icons--", "name]"].join("");
+  await expect(help).toContainText(lucideExample);
+  await expect(help).toContainText(simpleIconsExample);
+
+  expect(await lucide.evaluate((element) => element.closest("label"))).toBe(
+    null,
+  );
+}
+
 test("Admin nav shows Posts, Projects and Tags", async ({ page }) => {
   await openProjects(page);
 
@@ -571,6 +612,49 @@ test("Creating a product defaults to the landing template", async ({
   expect(markdown).toMatch(/tags:\n {2}- astro/);
   expect(markdown).toContain("Cuerpo de prueba.");
   await expect.poll(() => calls.actionsHeads.includes("commit-sha")).toBe(true);
+});
+
+test("new project icon field links to the Iconify catalogs", async ({
+  page,
+}) => {
+  await openProjects(page, []);
+
+  await page.getByRole("button", { name: "New project" }).click();
+  await expect(
+    page.getByRole("heading", { name: "New project", exact: true }),
+  ).toBeVisible();
+
+  await expectIconCatalogLinks(page);
+
+  await page.setViewportSize({ width: 375, height: 800 });
+  const overflow = await page.evaluate(() => ({
+    page: document.documentElement.scrollWidth,
+    viewport: window.innerWidth,
+  }));
+  expect(overflow.page).toBeLessThanOrEqual(overflow.viewport);
+});
+
+test("project editor icon field links to the Iconify catalogs", async ({
+  page,
+}) => {
+  const calls = await openProjects(page);
+
+  await page
+    .getByRole("button", { name: "Edit project en/akcstudio-grimorio" })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Edit project", exact: true }),
+  ).toBeVisible();
+
+  await expectIconCatalogLinks(page);
+
+  await page
+    .getByLabel("Icon", { exact: true })
+    .fill("icon-[simple-icons--astro]");
+  await page.getByRole("button", { name: "Save changes" }).click();
+
+  await expect.poll(() => calls.puts.length).toBe(1);
+  expect(calls.puts[0].markdown).toContain("icon: icon-[simple-icons--astro]");
 });
 
 test("Changing kind follows the default template until it is overridden", async ({
