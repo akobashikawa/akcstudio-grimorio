@@ -17,6 +17,8 @@ tags:
 featured: false
 draft: false
 ---
+[OpenCode: Guía completa para desarrolladores de software](https://cursos.devtalles.com/courses/open-code-guia-completa)
+
 En este curso, Fernando Herrera va exponiendo técnicas y conceptos alrededor del uso de OpenCode para desarrollo de software.
 
 - **`AGENTS.md`** en la etapa de inicialización del agente y las cosas principales que tomar en cuenta durante su operación.
@@ -27,4 +29,4 @@ En este curso, Fernando Herrera va exponiendo técnicas y conceptos alrededor de
 
 - **MCPs** para acceder a recursos externos y el uso del mcp `playwright` para desarrollar y probar la UI de una aplicación web.
 
-- **Comandos** para hacer menos repetitivo el prompt
+- **Comandos** para hacer menos repetitivo el prompt.
