@@ -26,7 +26,7 @@ const loginUrl = computed(() => {
   <section class="login-card">
     <h2>Connect with GitHub</h2>
     <p class="login-copy">
-      Sign in to edit posts in
+      Sign in to edit posts and projects in
       <strong>{{ repo.owner }}/{{ repo.repo }}</strong
       >. The session lives on the server; no token is stored in this browser.
     </p>

@@ -6,7 +6,7 @@
 // non-string.
 import { parse, stringify } from "yaml";
 
-export const FRONTMATTER_FIELDS = [
+export const POST_FRONTMATTER_FIELDS = [
   "title",
   "description",
   "date",
@@ -18,6 +18,29 @@ export const FRONTMATTER_FIELDS = [
   "draft",
 ];
 
+export const PROJECT_FRONTMATTER_FIELDS = [
+  "title",
+  "description",
+  "date",
+  "updated",
+  "lang",
+  "kind",
+  "status",
+  "template",
+  "url",
+  "repo",
+  "icon",
+  "tech",
+  "tags",
+  "featured",
+  "draft",
+  "order",
+];
+
+// Backwards-compatible name for the post fields. Scripts and frontmatter.ts
+// still import FRONTMATTER_FIELDS.
+export const FRONTMATTER_FIELDS = POST_FRONTMATTER_FIELDS;
+
 // The same configuration the Astro frontmatter parser uses:
 // @astrojs/internal-helpers/dist/yaml.js (schema core + the timestamp tag).
 export const CANONICAL_YAML_OPTIONS = {
@@ -27,7 +50,6 @@ export const CANONICAL_YAML_OPTIONS = {
 };
 
 const FRONTMATTER_PATTERN = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/;
-const DATE_FIELDS = new Set(["date", "updated"]);
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 // `date` and `updated` are stored as YYYY-MM-DD strings in the app, but YAML
@@ -42,13 +64,14 @@ function toYamlDate(value) {
   return Number.isNaN(parsed.valueOf()) ? value : parsed;
 }
 
-// A legacy tag written as an unquoted date arrives as a Date. Turn it back
-// into text so the writer quotes it and the content schema keeps accepting it.
-function toTagList(value) {
+// A legacy list item written as an unquoted date arrives as a Date. Turn it
+// back into text so the writer quotes it and the content schema keeps
+// accepting it.
+function toList(value) {
   if (value === undefined || value === null) return [];
   if (!Array.isArray(value)) return value;
-  return value.map((tag) =>
-    tag instanceof Date ? tag.toISOString().slice(0, 10) : tag,
+  return value.map((item) =>
+    item instanceof Date ? item.toISOString().slice(0, 10) : item,
   );
 }
 
@@ -74,13 +97,22 @@ export function parseFrontmatterSource(source) {
   };
 }
 
-export function serializePostSource(frontmatter, body, extras = {}) {
+export function serializeFrontmatterSource(
+  frontmatter,
+  {
+    fields = POST_FRONTMATTER_FIELDS,
+    dateFields = ["date", "updated"],
+    listFields = ["tags"],
+    body,
+    extras = {},
+  } = {},
+) {
   const ordered = {};
 
-  for (const field of FRONTMATTER_FIELDS) {
+  for (const field of fields) {
     const raw = frontmatter?.[field];
 
-    if (DATE_FIELDS.has(field)) {
+    if (dateFields.includes(field)) {
       if (raw === undefined || raw === null) {
         // `updated` is optional; `date` is required but writing null would be
         // worse than omitting it and letting the schema report the problem.
@@ -91,8 +123,8 @@ export function serializePostSource(frontmatter, body, extras = {}) {
       continue;
     }
 
-    if (field === "tags") {
-      ordered.tags = toTagList(raw);
+    if (listFields.includes(field)) {
+      ordered[field] = toList(raw);
       continue;
     }
 
@@ -103,7 +135,7 @@ export function serializePostSource(frontmatter, body, extras = {}) {
   // explicit extras object wins over them without changing their position.
   for (const source of [frontmatter, extras]) {
     for (const [key, value] of Object.entries(source ?? {})) {
-      if (FRONTMATTER_FIELDS.includes(key)) continue;
+      if (fields.includes(key)) continue;
       ordered[key] = value;
     }
   }
@@ -113,6 +145,16 @@ export function serializePostSource(frontmatter, body, extras = {}) {
   // No blank line between the closing fence and the body: that is what Pages
   // CMS writes and what "no leading blank lines" means for the body.
   return `---\n${yaml}---\n${normalizedBody}${normalizedBody ? "\n" : ""}`;
+}
+
+export function serializePostSource(frontmatter, body, extras = {}) {
+  return serializeFrontmatterSource(frontmatter, {
+    fields: POST_FRONTMATTER_FIELDS,
+    dateFields: ["date", "updated"],
+    listFields: ["tags"],
+    body,
+    extras,
+  });
 }
 
 // Remove the `tags: []` line from inside the frontmatter, if present.

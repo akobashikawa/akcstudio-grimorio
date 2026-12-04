@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { computed, ref } from "vue";
 import { normalizeTag } from "../../lib/frontmatter";
 
 const props = defineProps<{
   modelValue: string[];
   id: string;
+  label?: string;
+  help?: string;
   invalid?: boolean;
 }>();
 
@@ -12,6 +14,13 @@ const emit = defineEmits<{ "update:modelValue": [tags: string[]] }>();
 
 const pending = ref("");
 const helpId = `${props.id}-help`;
+const label = computed(() => props.label ?? "Tags");
+const help = computed(
+  () => props.help ?? "Enter to add. Commas stay inside the tag.",
+);
+const itemName = computed(() =>
+  label.value.toLowerCase() === "tags" ? "tag" : label.value.toLowerCase(),
+);
 
 /**
  * Add the text currently in the input. A duplicate stays in the input so the
@@ -43,14 +52,14 @@ defineExpose({ commitPending });
 
 <template>
   <div class="admin-field">
-    <label class="admin-field-label" :for="id">Tags</label>
+    <label class="admin-field-label" :for="id">{{ label }}</label>
     <div class="chip-input" :class="{ invalid }">
       <ul v-if="modelValue.length" class="chip-list" :aria-describedby="helpId">
         <li v-for="(tag, index) in modelValue" :key="tag" class="chip">
           <span>{{ tag }}</span>
           <button
             type="button"
-            :aria-label="`Remove tag ${tag}`"
+            :aria-label="`Remove ${itemName} ${tag}`"
             @click="removeAt(index)"
           >
             ×
@@ -61,16 +70,14 @@ defineExpose({ commitPending });
         :id="id"
         v-model="pending"
         type="text"
-        aria-label="Tags"
+        :aria-label="label"
         :aria-describedby="helpId"
         :aria-invalid="invalid ? 'true' : undefined"
         @keydown.enter.prevent="commitPending"
         @keydown.backspace="removeLast"
       />
     </div>
-    <small :id="helpId" class="admin-field-help">
-      Enter to add. Commas stay inside the tag.
-    </small>
+    <small :id="helpId" class="admin-field-help">{{ help }}</small>
   </div>
 </template>
 

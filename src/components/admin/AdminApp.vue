@@ -1,6 +1,11 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import type { Category } from "../../data/post-options";
+import type {
+  ProjectKind,
+  ProjectStatus,
+  ProjectTemplate,
+} from "../../data/project-options";
 import type { AdminRepoConfig } from "../../lib/admin-config";
 import {
   clearLegacySession,
@@ -26,19 +31,36 @@ import {
   type PostSummary,
   type TagCatalog,
 } from "../../lib/github-content";
+import {
+  deleteProject,
+  getProject,
+  listProjects,
+  type CreateProjectPrefill,
+  type CreateProjectResult,
+  type ProjectAdminSummary,
+} from "../../lib/github-projects";
 import { today, type PostLanguage } from "../../lib/frontmatter";
 import type { TagChange } from "../../lib/tags";
+import AdminNav from "./AdminNav.vue";
 import LoginCard from "./LoginCard.vue";
 import PostCreator from "./PostCreator.vue";
 import PostEditor from "./PostEditor.vue";
 import PostList from "./PostList.vue";
+import ProjectCreator from "./ProjectCreator.vue";
+import ProjectEditor from "./ProjectEditor.vue";
+import ProjectList from "./ProjectList.vue";
 import TagAdmin from "./TagAdmin.vue";
 
-type AdminView = "list" | "edit" | "new" | "tags";
+type AdminSection = "posts" | "projects" | "tags";
+type AdminView = "list" | "edit" | "new";
+type ProjectView = "list" | "edit" | "new";
 
 const props = defineProps<{
   repo: AdminRepoConfig;
   categories: Category[];
+  projectKinds: ProjectKind[];
+  projectStatuses: ProjectStatus[];
+  projectTemplates: ProjectTemplate[];
 }>();
 
 // The access token lives only in memory; localStorage holds the non-secret
@@ -56,6 +78,20 @@ const createPrefill = ref<CreatePostPrefill | null>(null);
 const createNotice = ref("");
 const listNotice = ref("");
 const deleting = ref(false);
+const section = ref<AdminSection>("posts");
+const projects = ref<ProjectAdminSummary[]>([]);
+const loadingProjects = ref(false);
+const projectsError = ref("");
+const projectsNotice = ref("");
+const projectView = ref<ProjectView>("list");
+const selectedProject = ref<ProjectAdminSummary | null>(null);
+const projectCreateLang = ref<PostLanguage>("en");
+const projectPrefill = ref<CreateProjectPrefill | null>(null);
+const projectCreateNotice = ref("");
+const projectCreateSource = ref<{ lang: PostLanguage; slug: string } | null>(
+  null,
+);
+const deletingProject = ref(false);
 const tagCatalog = ref<TagCatalog | null>(null);
 const tagLoading = ref(false);
 const tagApplying = ref(false);
@@ -251,6 +287,42 @@ async function loadPosts() {
   }
 }
 
+async function loadProjects() {
+  const current = session.value;
+  if (!current) return;
+
+  loadingProjects.value = true;
+  projectsError.value = "";
+  try {
+    const [en, es] = await Promise.all([
+      listProjects(props.repo, current.token, "en"),
+      listProjects(props.repo, current.token, "es"),
+    ]);
+    projects.value = [...en, ...es].sort(compareProjects);
+  } catch (reason) {
+    if (reason instanceof GithubApiError && reason.status === 401) {
+      onUnauthorized();
+    } else if (reason instanceof GithubApiError && reason.status === 403) {
+      projectsError.value = `GitHub denied access: ${reason.message}. Check that the GitHub App is installed on ${props.repo.owner}/${props.repo.repo} with Contents: Read and write.`;
+    } else {
+      projectsError.value =
+        reason instanceof Error ? reason.message : "Could not load projects.";
+    }
+  } finally {
+    loadingProjects.value = false;
+  }
+}
+
+function compareProjects(
+  a: ProjectAdminSummary,
+  b: ProjectAdminSummary,
+): number {
+  const aOrder = a.order ?? Number.MAX_SAFE_INTEGER;
+  const bOrder = b.order ?? Number.MAX_SAFE_INTEGER;
+  if (aOrder !== bOrder) return aOrder - bOrder;
+  return b.date.localeCompare(a.date) || a.title.localeCompare(b.title);
+}
+
 async function loadTags() {
   const current = session.value;
   if (!current) return;
@@ -324,12 +396,22 @@ function logout() {
   listNotice.value = "";
   createNotice.value = "";
   createPrefill.value = null;
+  projects.value = [];
+  projectsError.value = "";
+  projectsNotice.value = "";
+  projectPrefill.value = null;
+  projectCreateNotice.value = "";
+  projectCreateSource.value = null;
+  deletingProject.value = false;
   tagCatalog.value = null;
   tagError.value = "";
   tagNotice.value = "";
   tagApplying.value = false;
+  section.value = "posts";
   view.value = "list";
+  projectView.value = "list";
   selectedPost.value = null;
+  selectedProject.value = null;
   loginError.value = "";
   void signOut().catch(() => {
     // The local state is already cleared; the server session expires on its own.
@@ -338,13 +420,15 @@ function logout() {
 }
 
 function editPost(post: PostSummary) {
+  section.value = "posts";
   listNotice.value = "";
   selectedPost.value = post;
   view.value = "edit";
-  updateQuery(post);
+  updateQuery();
 }
 
 function startCreate(lang: PostLanguage = "en") {
+  section.value = "posts";
   listNotice.value = "";
   createNotice.value = "";
   createPrefill.value = null;
@@ -354,19 +438,44 @@ function startCreate(lang: PostLanguage = "en") {
   updateQuery();
 }
 
+function navigate(next: AdminSection) {
+  if (next === "tags") {
+    openTags();
+    return;
+  }
+  if (next === "projects") {
+    openProjects();
+    return;
+  }
+  backToList();
+}
+
+function openProjects() {
+  section.value = "projects";
+  projectView.value = "list";
+  selectedProject.value = null;
+  projectsNotice.value = "";
+  projectCreateNotice.value = "";
+  projectPrefill.value = null;
+  projectCreateSource.value = null;
+  updateQuery();
+  void loadProjects();
+}
+
 function openTags() {
+  section.value = "tags";
   listNotice.value = "";
   createNotice.value = "";
   createPrefill.value = null;
   selectedPost.value = null;
   tagError.value = "";
   tagNotice.value = "";
-  view.value = "tags";
   updateQuery();
   void loadTags();
 }
 
 function backToList() {
+  section.value = "posts";
   listNotice.value = "";
   createNotice.value = "";
   createPrefill.value = null;
@@ -375,6 +484,157 @@ function backToList() {
   view.value = "list";
   selectedPost.value = null;
   updateQuery();
+}
+
+function backToProjects() {
+  section.value = "projects";
+  projectView.value = "list";
+  selectedProject.value = null;
+  projectsNotice.value = "";
+  projectCreateNotice.value = "";
+  projectPrefill.value = null;
+  projectCreateSource.value = null;
+  updateQuery();
+}
+
+function editProject(project: ProjectAdminSummary) {
+  section.value = "projects";
+  projectView.value = "edit";
+  selectedProject.value = project;
+  projectsNotice.value = "";
+  updateQuery();
+}
+
+function startCreateProject(lang: PostLanguage = "en") {
+  section.value = "projects";
+  projectView.value = "new";
+  projectCreateLang.value = lang;
+  selectedProject.value = null;
+  projectPrefill.value = null;
+  projectCreateNotice.value = "";
+  projectCreateSource.value = null;
+  updateQuery();
+}
+
+async function translateProject(project: ProjectAdminSummary) {
+  const current = session.value;
+  if (!current) return;
+
+  const lang: PostLanguage = project.lang === "es" ? "en" : "es";
+  section.value = "projects";
+  selectedProject.value = null;
+  projectPrefill.value = null;
+  projectCreateNotice.value = "";
+  projectCreateSource.value = { lang: project.lang, slug: project.slug };
+
+  try {
+    const source = await getProject(
+      props.repo,
+      current.token,
+      project.lang,
+      project.slug,
+    );
+    projectPrefill.value = {
+      lang,
+      slug: project.slug,
+      title: source.frontmatter.title,
+      description: source.frontmatter.description,
+      date: source.frontmatter.date,
+      kind: source.frontmatter.kind,
+      status: source.frontmatter.status,
+      template: source.frontmatter.template,
+      url: source.frontmatter.url,
+      repo: source.frontmatter.repo,
+      icon: source.frontmatter.icon,
+      tech: source.frontmatter.tech,
+      tags: source.frontmatter.tags,
+      featured: source.frontmatter.featured,
+      body: source.body,
+    };
+  } catch (reason) {
+    if (reason instanceof GithubApiError && reason.status === 401) {
+      onUnauthorized();
+      return;
+    }
+    projectCreateNotice.value =
+      "Could not load the original project. Fill in the fields manually.";
+  }
+
+  projectCreateLang.value = lang;
+  projectView.value = "new";
+  updateQuery();
+}
+
+function onProjectSaved(updated: ProjectAdminSummary, commitSha: string) {
+  selectedProject.value = updated;
+  projects.value = projects.value
+    .map((project) =>
+      project.lang === updated.lang && project.slug === updated.slug
+        ? updated
+        : project,
+    )
+    .sort(compareProjects);
+  trackDeploy(commitSha);
+}
+
+async function removeProject(project: ProjectAdminSummary) {
+  const current = session.value;
+  if (!current || deletingProject.value) return;
+  deletingProject.value = true;
+  projectsError.value = "";
+  try {
+    const result = await deleteProject(
+      props.repo,
+      current.token,
+      project.lang,
+      project.slug,
+    );
+    projects.value = projects.value.filter(
+      (candidate) =>
+        candidate.lang !== project.lang || candidate.slug !== project.slug,
+    );
+    projectsNotice.value = `Deleted projects/${project.lang}/${project.slug}.md.`;
+    projectView.value = "list";
+    selectedProject.value = null;
+    updateQuery();
+    trackDeploy(result.commitSha);
+  } catch (reason) {
+    if (reason instanceof GithubApiError && reason.status === 401) {
+      onUnauthorized();
+      return;
+    }
+    if (reason instanceof GithubApiError && reason.status === 404) {
+      // Already gone (deleted elsewhere): treat it as a success.
+      projects.value = projects.value.filter(
+        (candidate) =>
+          candidate.lang !== project.lang || candidate.slug !== project.slug,
+      );
+      projectsNotice.value = `projects/${project.lang}/${project.slug}.md was already deleted.`;
+      projectView.value = "list";
+      selectedProject.value = null;
+      updateQuery();
+      return;
+    }
+    projectsError.value =
+      reason instanceof Error
+        ? reason.message
+        : "Could not delete the project.";
+  } finally {
+    deletingProject.value = false;
+  }
+}
+
+async function onProjectCreated(result: CreateProjectResult) {
+  await loadProjects();
+  section.value = "projects";
+  projectView.value = "list";
+  selectedProject.value = null;
+  projectCreateNotice.value = "";
+  projectPrefill.value = null;
+  projectCreateSource.value = null;
+  projectsNotice.value = `Created projects/${result.lang}/${result.slug}.md.`;
+  updateQuery();
+  trackDeploy(result.commitSha);
 }
 
 function onPostSaved(updated: PostSummary, commitSha: string) {
@@ -451,32 +711,105 @@ function onUnauthorized() {
   listNotice.value = "";
   createNotice.value = "";
   createPrefill.value = null;
+  projects.value = [];
+  projectsError.value = "";
+  projectsNotice.value = "";
+  projectPrefill.value = null;
+  projectCreateNotice.value = "";
+  projectCreateSource.value = null;
+  deletingProject.value = false;
   tagCatalog.value = null;
   tagError.value = "";
   tagNotice.value = "";
   tagApplying.value = false;
+  section.value = "posts";
   view.value = "list";
+  projectView.value = "list";
   selectedPost.value = null;
+  selectedProject.value = null;
   loginError.value = "Your GitHub session expired. Connect again.";
   updateQuery();
 }
 
-function updateQuery(post?: PostSummary) {
+function updateQuery() {
   if (typeof window === "undefined") return;
   const url = new URL(window.location.href);
-  for (const key of ["lang", "slug", "new", "fromLang", "fromSlug"]) {
+  for (const key of ["view", "lang", "slug", "new", "fromLang", "fromSlug"]) {
     url.searchParams.delete(key);
   }
-  if (post) {
-    url.searchParams.set("lang", post.lang);
-    url.searchParams.set("slug", post.slug);
+
+  if (section.value === "tags") {
+    url.searchParams.set("view", "tags");
+  } else if (section.value === "projects") {
+    if (projectView.value === "edit" && selectedProject.value) {
+      url.searchParams.set("view", "project");
+      url.searchParams.set("lang", selectedProject.value.lang);
+      url.searchParams.set("slug", selectedProject.value.slug);
+    } else if (projectView.value === "new") {
+      url.searchParams.set("view", "project-new");
+      url.searchParams.set("lang", projectCreateLang.value);
+      if (projectCreateSource.value) {
+        url.searchParams.set("fromLang", projectCreateSource.value.lang);
+        url.searchParams.set("fromSlug", projectCreateSource.value.slug);
+      }
+    } else {
+      url.searchParams.set("view", "projects");
+    }
+  } else if (view.value === "edit" && selectedPost.value) {
+    url.searchParams.set("view", "post");
+    url.searchParams.set("lang", selectedPost.value.lang);
+    url.searchParams.set("slug", selectedPost.value.slug);
+  } else if (view.value === "new") {
+    url.searchParams.set("new", "1");
+    url.searchParams.set("lang", createLang.value);
   }
+
   window.history.replaceState(null, "", url.href);
 }
 
 async function openFromQuery() {
   if (typeof window === "undefined") return;
   const params = new URLSearchParams(window.location.search);
+  const sectionParam = params.get("view");
+
+  if (sectionParam === "projects") {
+    openProjects();
+    return;
+  }
+
+  if (sectionParam === "tags") {
+    openTags();
+    return;
+  }
+
+  if (sectionParam === "project") {
+    const lang = params.get("lang");
+    const slug = params.get("slug");
+    if ((lang !== "en" && lang !== "es") || !slug) {
+      openProjects();
+      return;
+    }
+    section.value = "projects";
+    if (projects.value.length === 0) await loadProjects();
+    const project = projects.value.find(
+      (candidate) => candidate.lang === lang && candidate.slug === slug,
+    );
+    if (!project) {
+      projectView.value = "list";
+      selectedProject.value = null;
+      updateQuery();
+      return;
+    }
+    projectView.value = "edit";
+    selectedProject.value = project;
+    return;
+  }
+
+  if (sectionParam === "project-new") {
+    await openProjectCreateFromQuery(params);
+    return;
+  }
+
   if (params.get("new") === "1") {
     await openCreateFromQuery(params);
     return;
@@ -496,6 +829,7 @@ async function openFromQuery() {
     updateQuery();
     return;
   }
+  section.value = "posts";
   selectedPost.value = post;
   view.value = "edit";
 }
@@ -558,12 +892,79 @@ async function openCreateFromQuery(params: URLSearchParams) {
     }
   }
 
+  section.value = "posts";
   createLang.value = lang;
   createPrefill.value = prefill;
   createNotice.value = notice;
   listNotice.value = "";
   selectedPost.value = null;
   view.value = "new";
+}
+
+async function openProjectCreateFromQuery(params: URLSearchParams) {
+  const lang = params.get("lang");
+  if (lang !== "en" && lang !== "es") {
+    openProjects();
+    return;
+  }
+
+  const fromLang = params.get("fromLang");
+  const fromSlug = params.get("fromSlug");
+  let prefill: CreateProjectPrefill | null = null;
+  let notice = "";
+
+  if (
+    (fromLang === "en" || fromLang === "es") &&
+    fromLang !== lang &&
+    fromSlug &&
+    isValidSlug(fromSlug)
+  ) {
+    const current = session.value;
+    if (!current) return;
+    try {
+      const source = await getProject(
+        props.repo,
+        current.token,
+        fromLang,
+        fromSlug,
+      );
+      prefill = {
+        lang,
+        slug: fromSlug,
+        title: source.frontmatter.title,
+        description: source.frontmatter.description,
+        date: source.frontmatter.date,
+        kind: source.frontmatter.kind,
+        status: source.frontmatter.status,
+        template: source.frontmatter.template,
+        url: source.frontmatter.url,
+        repo: source.frontmatter.repo,
+        icon: source.frontmatter.icon,
+        tech: source.frontmatter.tech,
+        tags: source.frontmatter.tags,
+        featured: source.frontmatter.featured,
+        body: source.body,
+      };
+    } catch (reason) {
+      if (reason instanceof GithubApiError && reason.status === 401) {
+        onUnauthorized();
+        return;
+      }
+      notice =
+        "Could not load the original project. Fill in the fields manually.";
+    }
+  }
+
+  section.value = "projects";
+  projectView.value = "new";
+  projectCreateLang.value = lang;
+  projectPrefill.value = prefill;
+  projectCreateNotice.value = notice;
+  projectCreateSource.value = prefill
+    ? { lang: fromLang as PostLanguage, slug: fromSlug as string }
+    : null;
+  selectedProject.value = null;
+  projectsNotice.value = "";
 }
 
 function formatExpiration(expiresAt: number): string {
@@ -581,8 +982,8 @@ function formatExpiration(expiresAt: number): string {
   <div class="admin-app">
     <header class="admin-header">
       <div>
-        <p class="admin-eyebrow">Content editor</p>
-        <h1>Edit posts</h1>
+        <p class="admin-eyebrow">Admin</p>
+        <h1>Content editor</h1>
       </div>
       <div v-if="session" class="admin-account">
         <span class="admin-user">@{{ session.login }}</span>
@@ -620,24 +1021,119 @@ function formatExpiration(expiresAt: number): string {
     <p v-if="loading" class="admin-hint">Checking session...</p>
     <LoginCard v-else-if="!session" :repo="repo" :initial-error="loginError" />
     <template v-else>
-      <template v-if="view === 'list'">
-        <p v-if="listNotice" class="admin-success" role="status">
-          {{ listNotice }}
-        </p>
-        <PostList
-          :posts="posts"
-          :loading="loadingPosts"
+      <AdminNav :section="section" @navigate="navigate" />
+
+      <template v-if="section === 'posts'">
+        <template v-if="view === 'list'">
+          <p v-if="listNotice" class="admin-success" role="status">
+            {{ listNotice }}
+          </p>
+          <PostList
+            :posts="posts"
+            :loading="loadingPosts"
+            :deleting="deleting"
+            :error="postsError"
+            @edit="editPost"
+            @create="startCreate"
+            @refresh="loadPosts"
+            @manage-tags="openTags"
+            @delete="removePost"
+          />
+        </template>
+        <PostEditor
+          v-else-if="view === 'edit' && selectedPost"
+          :key="`${selectedPost.lang}/${selectedPost.slug}`"
+          :repo="repo"
+          :token="session.token"
+          :post="selectedPost"
+          :categories="categories"
           :deleting="deleting"
-          :error="postsError"
-          @edit="editPost"
-          @create="startCreate"
-          @refresh="loadPosts"
-          @manage-tags="openTags"
+          @saved="onPostSaved"
+          @back="backToList"
+          @unauthorized="onUnauthorized"
           @delete="removePost"
         />
+        <template v-else-if="view === 'new'">
+          <p v-if="createNotice" class="admin-error" role="alert">
+            {{ createNotice }}
+          </p>
+          <PostCreator
+            :repo="repo"
+            :token="session.token"
+            :categories="categories"
+            :initial-lang="createLang"
+            :prefill="createPrefill ?? undefined"
+            @created="onPostCreated"
+            @back="backToList"
+            @unauthorized="onUnauthorized"
+          />
+        </template>
+        <section v-else class="admin-view">
+          <button class="btn secondary" type="button" @click="backToList">
+            ← Back to posts
+          </button>
+          <p>Choose a post from the list.</p>
+        </section>
       </template>
+
+      <template v-else-if="section === 'projects'">
+        <p v-if="projectsNotice" class="admin-success" role="status">
+          {{ projectsNotice }}
+        </p>
+        <ProjectList
+          v-if="projectView === 'list'"
+          :projects="projects"
+          :loading="loadingProjects"
+          :deleting="deletingProject"
+          :error="projectsError"
+          @edit="editProject"
+          @create="startCreateProject"
+          @translate="translateProject"
+          @refresh="loadProjects"
+          @delete="removeProject"
+        />
+        <ProjectEditor
+          v-else-if="projectView === 'edit' && selectedProject"
+          :key="`project-${selectedProject.lang}/${selectedProject.slug}`"
+          :repo="repo"
+          :token="session.token"
+          :project="selectedProject"
+          :kinds="projectKinds"
+          :statuses="projectStatuses"
+          :templates="projectTemplates"
+          :deleting="deletingProject"
+          @saved="onProjectSaved"
+          @back="backToProjects"
+          @unauthorized="onUnauthorized"
+          @delete="removeProject"
+        />
+        <template v-else-if="projectView === 'new'">
+          <p v-if="projectCreateNotice" class="admin-error" role="alert">
+            {{ projectCreateNotice }}
+          </p>
+          <ProjectCreator
+            :repo="repo"
+            :token="session.token"
+            :kinds="projectKinds"
+            :statuses="projectStatuses"
+            :templates="projectTemplates"
+            :initial-lang="projectCreateLang"
+            :prefill="projectPrefill ?? undefined"
+            @created="onProjectCreated"
+            @back="backToProjects"
+            @unauthorized="onUnauthorized"
+          />
+        </template>
+        <section v-else class="admin-view">
+          <button class="btn secondary" type="button" @click="backToProjects">
+            ← Back to projects
+          </button>
+          <p>Choose a project from the list.</p>
+        </section>
+      </template>
+
       <TagAdmin
-        v-else-if="view === 'tags'"
+        v-else
         :catalog="tagCatalog"
         :loading="tagLoading"
         :applying="tagApplying"
@@ -647,40 +1143,6 @@ function formatExpiration(expiresAt: number): string {
         @refresh="loadTags"
         @change="applyTagChange"
       />
-      <PostEditor
-        v-else-if="view === 'edit' && selectedPost"
-        :key="`${selectedPost.lang}/${selectedPost.slug}`"
-        :repo="repo"
-        :token="session.token"
-        :post="selectedPost"
-        :categories="categories"
-        :deleting="deleting"
-        @saved="onPostSaved"
-        @back="backToList"
-        @unauthorized="onUnauthorized"
-        @delete="removePost"
-      />
-      <template v-else-if="view === 'new'">
-        <p v-if="createNotice" class="admin-error" role="alert">
-          {{ createNotice }}
-        </p>
-        <PostCreator
-          :repo="repo"
-          :token="session.token"
-          :categories="categories"
-          :initial-lang="createLang"
-          :prefill="createPrefill ?? undefined"
-          @created="onPostCreated"
-          @back="backToList"
-          @unauthorized="onUnauthorized"
-        />
-      </template>
-      <section v-else class="admin-view">
-        <button class="btn secondary" type="button" @click="backToList">
-          ← Back to posts
-        </button>
-        <p>Choose a post from the list.</p>
-      </section>
     </template>
   </div>
 </template>
