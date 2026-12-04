@@ -107,3 +107,20 @@ export function relatedPosts(
 ): PostSummary[] {
   return posts.filter((post) => post.project === projectId);
 }
+
+export type ProjectStats = {
+  posts: number;
+  tech: number;
+  tags: number;
+};
+
+export function projectStats(
+  project: ProjectSummary,
+  related: PostSummary[],
+): ProjectStats {
+  return {
+    posts: related.length,
+    tech: project.tech.length,
+    tags: project.tags.length,
+  };
+}
