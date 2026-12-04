@@ -28,11 +28,12 @@ const { project, lang } = Astro.props as {
   lang: Language;
 };
 const summary = summarizeProject(project);
-const { Content } = await render(project);
+const { Content, headings } = await render(project);
+const toc = headings.filter((heading) => heading.depth <= 3);
 const posts = (await getPosts(lang)).map(summarize);
 const related = relatedPosts(posts, summary.id);
 ---
 
-<ProjectLayout project={summary} posts={related} lang={lang}>
+<ProjectLayout project={summary} posts={related} lang={lang} toc={toc}>
   <Content />
 </ProjectLayout>

@@ -1,4 +1,5 @@
 ---
+import type { MarkdownHeading } from "astro";
 import BaseLayout from "./BaseLayout.astro";
 import {
   formatDate,
@@ -14,12 +15,15 @@ import { categoryLabel } from "../data/post-options";
 import type { PostSummary } from "../lib/posts";
 import { getProjectLanguages, type ProjectSummary } from "../lib/projects";
 import EditProjectButton from "../components/admin/EditProjectButton.vue";
+import TocNav from "../components/shared/TocNav.astro";
+import MobileToc from "../components/shared/MobileToc.astro";
 interface Props {
   project: ProjectSummary;
   posts: PostSummary[];
   lang: Language;
+  toc: MarkdownHeading[];
 }
-const { project, posts, lang } = Astro.props;
+const { project, posts, lang, toc } = Astro.props;
 const t = useTranslations(lang);
 const postsPath = localizePath(lang, "/posts/");
 const projectsPath = localizePath(lang, "/projects/");
@@ -83,6 +87,12 @@ const availableLanguages = await getProjectLanguages(project.id);
       )}
     </header>
 
+    <MobileToc headings={toc} label={t("projects.toc")} />
+
+    <div class="project-outline">
+      <TocNav headings={toc} label={t("projects.toc")} />
+    </div>
+
     <section class="card project-body prose">
       <slot />
     </section>
@@ -121,6 +131,11 @@ const availableLanguages = await getProjectLanguages(project.id);
     </footer>
   </div>
 </BaseLayout>
+
+<script>
+  import { initTocTracking } from "../scripts/toc";
+  initTocTracking();
+</script>
 
 <style>
   .project-page {
@@ -246,6 +261,11 @@ const availableLanguages = await getProjectLanguages(project.id);
   .template-landing .project-actions,
   .template-landing .project-meta {
     justify-content: center;
+  }
+  @media (max-width: 900px) {
+    .project-outline {
+      display: none;
+    }
   }
   @media (max-width: 720px) {
     .project-post-grid {

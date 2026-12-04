@@ -143,6 +143,7 @@
   "projects.relatedEmpty": "Todavía no hay posts relacionados.",
   "projects.readPost": "Leer post",
   "projects.back": "Volver a proyectos",
+  "projects.toc": "En esta página",
   "projects.empty": "Todavía no hay proyectos.",
   "meta.projectsDescription": "Proyectos de {name}: cosas que he construido y comparto."
 }

@@ -49,6 +49,31 @@ test("project MOC lists the posts linked to it", async ({ page }) => {
   await expect(page.locator("html")).toHaveAttribute("lang", "es");
 });
 
+// Step 2: the project MOC reuses the post outline, and hides it when the body
+// has no h2/h3 sections.
+test("project MOC shows an outline from its body headings", async ({
+  page,
+}) => {
+  await page.goto(localizePath("es", "/projects/curso-opencode-en-devtalles/"));
+  const links = page.locator(".toc a[data-heading]");
+  await expect(page.locator(".toc")).toHaveCount(1);
+  await expect(page.locator(".mobile-toc")).toHaveCount(1);
+  await expect(links).toHaveCount(2);
+  await expect(links.nth(0)).toContainText("Descripción");
+  await expect(links.nth(1)).toContainText("Mi opinión");
+
+  const hrefs = await links.evaluateAll((nodes) =>
+    nodes.map((node) => node.getAttribute("href") ?? ""),
+  );
+  for (const href of hrefs) {
+    await expect(page.locator(href)).toHaveCount(1);
+  }
+
+  await page.goto(localizePath("es", "/projects/akcstudio-grimorio/"));
+  await expect(page.locator(".toc")).toHaveCount(0);
+  await expect(page.locator(".mobile-toc")).toHaveCount(0);
+});
+
 // Step 3: products and services default to the landing template, and drafts
 // are neither listed nor built.
 test("product uses the landing template and drafts stay hidden", async ({
