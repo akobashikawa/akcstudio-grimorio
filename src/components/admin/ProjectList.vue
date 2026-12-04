@@ -7,6 +7,7 @@ import {
   type ProjectKind,
   type ProjectStatus,
 } from "../../data/project-options";
+import type { PostSummary } from "../../lib/github-content";
 import type { PostLanguage } from "../../lib/frontmatter";
 import type { ProjectAdminSummary } from "../../lib/github-projects";
 
@@ -19,6 +20,7 @@ const props = defineProps<{
   loading: boolean;
   deleting?: boolean;
   error?: string;
+  posts: PostSummary[];
 }>();
 
 const emit = defineEmits<{
@@ -27,6 +29,7 @@ const emit = defineEmits<{
   translate: [project: ProjectAdminSummary];
   refresh: [];
   delete: [project: ProjectAdminSummary];
+  editPost: [post: PostSummary];
 }>();
 
 const query = ref("");
@@ -98,11 +101,21 @@ const canTranslate = (project: ProjectAdminSummary) =>
   );
 
 const projectsPath = (lang: PostLanguage) => localizePath(lang, "/projects/");
+const postsPath = (lang: PostLanguage) => localizePath(lang, "/posts/");
 const projectHref = (project: ProjectAdminSummary) =>
   `${projectsPath(project.lang)}${project.slug}/`;
+const tagHref = (project: ProjectAdminSummary, tag: string) =>
+  `${postsPath(project.lang)}?tag=${encodeURIComponent(tag)}`;
 
 const deleteKey = (project: ProjectAdminSummary) =>
   `${project.lang}/${project.slug}`;
+const relatedPosts = (project: ProjectAdminSummary) =>
+  props.posts.filter(
+    (post) => post.lang === project.lang && post.project === project.slug,
+  );
+const postHref = (post: PostSummary) => `${postsPath(post.lang)}${post.slug}/`;
+const postEditHref = (post: PostSummary) =>
+  `/admin/?view=post&lang=${encodeURIComponent(post.lang)}&slug=${encodeURIComponent(post.slug)}`;
 
 async function askDelete(project: ProjectAdminSummary) {
   pendingDelete.value = deleteKey(project);
@@ -245,13 +258,52 @@ function confirmDelete(project: ProjectAdminSummary) {
                 <span v-for="item in project.tech" :key="`tech-${item}`">
                   {{ item }}
                 </span>
-                <span
+                <a
                   v-for="tag in project.tags"
                   :key="`tag-${tag}`"
                   class="admin-project-tag"
-                  ># {{ tag }}</span
+                  :href="tagHref(project, tag)"
+                  target="_blank"
+                  rel="noreferrer"
+                  :aria-label="`View ${languageName(project.lang)} posts tagged ${tag}`"
+                  ># {{ tag }}</a
                 >
               </div>
+              <div
+                v-if="relatedPosts(project).length"
+                class="admin-project-posts"
+              >
+                <span class="admin-project-posts-label">Related posts</span>
+                <ul>
+                  <li
+                    v-for="post in relatedPosts(project)"
+                    :key="`${post.lang}/${post.slug}`"
+                  >
+                    <a
+                      v-if="!post.draft"
+                      class="admin-project-post-title"
+                      :href="postHref(post)"
+                      target="_blank"
+                      rel="noreferrer"
+                      :aria-label="`Open post ${post.lang}/${post.slug}`"
+                      >{{ post.title }}</a
+                    >
+                    <span v-else class="admin-project-post-title">
+                      {{ post.title }}
+                    </span>
+                    <span v-if="post.draft" class="admin-project-post-draft">
+                      Draft
+                    </span>
+                    <a
+                      :href="postEditHref(post)"
+                      :aria-label="`Edit post ${post.lang}/${post.slug}`"
+                      @click.prevent="emit('editPost', post)"
+                      >Edit</a
+                    >
+                  </li>
+                </ul>
+              </div>
+              <p v-else class="admin-project-posts-empty">No related posts.</p>
             </div>
             <div class="admin-project-actions">
               <button
@@ -443,7 +495,7 @@ function confirmDelete(project: ProjectAdminSummary) {
   border-radius: var(--radius);
   list-style: none;
 }
-.admin-project-list li + li {
+.admin-project-list > li + li {
   border-top: 1px solid var(--line);
 }
 .admin-project-row {
@@ -514,6 +566,66 @@ a.admin-project-slug:hover {
 }
 .admin-project-tag {
   color: var(--accent);
+  text-decoration: none;
+}
+.admin-project-tag:hover,
+.admin-project-tag:focus-visible {
+  text-decoration: underline;
+}
+.admin-project-posts {
+  display: grid;
+  gap: 5px;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--line);
+}
+.admin-project-posts-label {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.admin-project-posts ul {
+  display: grid;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.admin-project-posts li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+.admin-project-post-title {
+  color: var(--text);
+  text-decoration: none;
+}
+a.admin-project-post-title:hover,
+a.admin-project-post-title:focus-visible {
+  color: var(--accent);
+  text-decoration: underline;
+}
+.admin-project-post-draft {
+  color: var(--accent);
+  font-size: 11px;
+}
+.admin-project-posts li a {
+  color: var(--accent);
+  font-size: 12px;
+  text-decoration: none;
+}
+.admin-project-posts li a:hover,
+.admin-project-posts li a:focus-visible {
+  text-decoration: underline;
+}
+.admin-project-posts-empty {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 12px;
 }
 .admin-project-actions {
   display: flex;

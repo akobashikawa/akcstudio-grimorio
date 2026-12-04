@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref } from "vue";
 import type { PostSummary } from "../../lib/github-content";
+import type { ProjectAdminSummary } from "../../lib/github-projects";
 import type { PostLanguage } from "../../lib/frontmatter";
 import { localizePath } from "../../i18n";
 
@@ -11,14 +12,15 @@ const props = defineProps<{
   loading: boolean;
   deleting?: boolean;
   error?: string;
+  projects?: ProjectAdminSummary[];
 }>();
 
 const emit = defineEmits<{
   edit: [post: PostSummary];
   create: [lang: PostLanguage];
   refresh: [];
-  manageTags: [];
   delete: [post: PostSummary];
+  editProject: [project: ProjectAdminSummary];
 }>();
 
 const query = ref("");
@@ -65,6 +67,21 @@ const categoryHref = (post: PostSummary) =>
   `${postsPath(post.lang)}?category=${encodeURIComponent(post.category)}`;
 const tagHref = (post: PostSummary, tag: string) =>
   `${postsPath(post.lang)}?tag=${encodeURIComponent(tag)}`;
+const projectFor = (post: PostSummary) =>
+  post.project
+    ? props.projects?.find(
+        (project) =>
+          project.lang === post.lang && project.slug === post.project,
+      )
+    : undefined;
+const projectHref = (post: PostSummary) =>
+  `${localizePath(post.lang, "/projects/")}${post.project}/`;
+const projectEditHref = (post: PostSummary) =>
+  `/admin/?view=project&lang=${encodeURIComponent(post.lang)}&slug=${encodeURIComponent(post.project ?? "")}`;
+function editProject(post: PostSummary) {
+  const project = projectFor(post);
+  if (project) emit("editProject", project);
+}
 
 const deleteKey = (post: PostSummary) => `${post.lang}/${post.slug}`;
 
@@ -102,14 +119,6 @@ function confirmDelete(post: PostSummary) {
           @click="emit('refresh')"
         >
           Refresh
-        </button>
-        <button
-          class="btn secondary"
-          type="button"
-          :disabled="loading"
-          @click="emit('manageTags')"
-        >
-          Manage tags
         </button>
         <button class="btn" type="button" @click="startCreate">New post</button>
       </div>
@@ -199,6 +208,31 @@ function confirmDelete(post: PostSummary) {
                   rel="noreferrer"
                   :aria-label="`View ${languageName(post.lang)} posts tagged ${tag}`"
                   ># {{ tag }}</a
+                >
+              </div>
+              <div v-if="post.project" class="admin-post-project">
+                <span class="admin-post-project-label">project:</span>
+                <a
+                  v-if="projectFor(post) && !projectFor(post)?.draft"
+                  :href="projectHref(post)"
+                  target="_blank"
+                  rel="noreferrer"
+                  :aria-label="`Open project ${post.project}`"
+                >
+                  {{ projectFor(post)?.title }}
+                </a>
+                <span v-else-if="projectFor(post)">
+                  {{ projectFor(post)?.title }} (draft)
+                </span>
+                <span v-else class="is-missing">
+                  {{ post.project }} (missing)
+                </span>
+                <a
+                  v-if="projectFor(post)"
+                  :href="projectEditHref(post)"
+                  :aria-label="`Edit project ${post.project}`"
+                  @click.prevent="editProject(post)"
+                  >Edit</a
                 >
               </div>
             </div>
@@ -516,6 +550,33 @@ a.admin-post-slug:hover {
 .admin-post-tags a:hover {
   color: var(--accent);
   text-decoration: underline;
+}
+.admin-post-project {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  font-size: 12px;
+}
+.admin-post-project a,
+.admin-post-project span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+  text-decoration: none;
+}
+.admin-post-project-label {
+  color: var(--muted);
+}
+.admin-post-project a:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+.admin-post-project .is-missing {
+  color: #b42318;
+}
+:global(.dark) .admin-post-project .is-missing {
+  color: #ff9b8f;
 }
 .admin-post-row a:focus-visible,
 .admin-edit:focus-visible,

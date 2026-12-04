@@ -245,7 +245,7 @@ onMounted(async () => {
     }
     session.value = payload;
     rememberSignedIn();
-    await loadPosts();
+    await Promise.all([loadPosts(), loadProjects()]);
     await openFromQuery();
   } catch (reason) {
     loginError.value =
@@ -868,6 +868,7 @@ async function openCreateFromQuery(params: URLSearchParams) {
         description: source.frontmatter.description,
         date: source.frontmatter.date,
         category: source.frontmatter.category,
+        project: source.frontmatter.project,
         tags: source.frontmatter.tags,
         featured: source.frontmatter.featured,
         body: source.body,
@@ -1033,11 +1034,12 @@ function formatExpiration(expiresAt: number): string {
             :loading="loadingPosts"
             :deleting="deleting"
             :error="postsError"
+            :projects="projects"
             @edit="editPost"
             @create="startCreate"
             @refresh="loadPosts"
-            @manage-tags="openTags"
             @delete="removePost"
+            @edit-project="editProject"
           />
         </template>
         <PostEditor
@@ -1047,6 +1049,9 @@ function formatExpiration(expiresAt: number): string {
           :token="session.token"
           :post="selectedPost"
           :categories="categories"
+          :projects="projects"
+          :projects-loading="loadingProjects"
+          :projects-error="projectsError"
           :deleting="deleting"
           @saved="onPostSaved"
           @back="backToList"
@@ -1061,6 +1066,9 @@ function formatExpiration(expiresAt: number): string {
             :repo="repo"
             :token="session.token"
             :categories="categories"
+            :projects="projects"
+            :projects-loading="loadingProjects"
+            :projects-error="projectsError"
             :initial-lang="createLang"
             :prefill="createPrefill ?? undefined"
             @created="onPostCreated"
@@ -1086,7 +1094,9 @@ function formatExpiration(expiresAt: number): string {
           :loading="loadingProjects"
           :deleting="deletingProject"
           :error="projectsError"
+          :posts="posts"
           @edit="editProject"
+          @edit-post="editPost"
           @create="startCreateProject"
           @translate="translateProject"
           @refresh="loadProjects"

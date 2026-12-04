@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, onMounted, reactive, ref } from "vue";
+import { computed, nextTick, onMounted, reactive, ref } from "vue";
 import { localizePath } from "../../i18n";
 import type { Category } from "../../data/post-options";
 import type { AdminRepoConfig } from "../../lib/admin-config";
@@ -14,6 +14,7 @@ import {
   type FrontmatterErrors,
   type PostFrontmatter,
 } from "../../lib/frontmatter";
+import type { ProjectAdminSummary } from "../../lib/github-projects";
 import MarkdownPreview from "./MarkdownPreview.vue";
 import TagListInput from "./TagListInput.vue";
 
@@ -22,6 +23,9 @@ const props = defineProps<{
   token: string;
   post: PostSummary;
   categories: Category[];
+  projects: ProjectAdminSummary[];
+  projectsLoading?: boolean;
+  projectsError?: string;
   deleting?: boolean;
 }>();
 
@@ -38,6 +42,7 @@ const form = reactive({
   date: "",
   updated: "",
   category: "notes" as string,
+  project: "",
   tags: [] as string[],
   featured: false,
   draft: true,
@@ -57,6 +62,14 @@ const errors = ref<FrontmatterErrors>({});
 const bodyMode = ref<"write" | "preview">("write");
 
 const postHref = `${localizePath(props.post.lang, "/posts/")}${props.post.slug}/`;
+const projectsForLang = computed(() =>
+  props.projects.filter((project) => project.lang === props.post.lang),
+);
+const missingProject = computed(
+  () =>
+    Boolean(form.project) &&
+    !projectsForLang.value.some((project) => project.slug === form.project),
+);
 
 function errorMessage(reason: unknown): string {
   if (reason instanceof GithubApiError) {
@@ -85,6 +98,7 @@ function fill(
   form.date = frontmatter.date;
   form.updated = frontmatter.updated ?? "";
   form.category = frontmatter.category;
+  form.project = frontmatter.project ?? "";
   form.tags = [...frontmatter.tags];
   form.featured = frontmatter.featured;
   form.draft = frontmatter.draft;
@@ -155,6 +169,7 @@ async function save() {
     ...(form.updated ? { updated: form.updated } : {}),
     lang: props.post.lang,
     category: form.category as Category,
+    project: form.project,
     tags: [...form.tags],
     featured: form.featured,
     draft: form.draft,
@@ -309,6 +324,36 @@ async function save() {
           <input :value="form.updated || 'Set on save'" type="text" readonly />
         </label>
       </div>
+
+      <label class="admin-field">
+        <span>Project</span>
+        <select v-model="form.project" :class="{ invalid: errors.project }">
+          <option value="">No project</option>
+          <option v-if="missingProject" :value="form.project">
+            {{ form.project }} (missing project)
+          </option>
+          <option
+            v-for="project in projectsForLang"
+            :key="project.slug"
+            :value="project.slug"
+          >
+            {{ project.title }} — {{ project.slug
+            }}{{ project.draft ? " (draft)" : "" }}
+          </option>
+        </select>
+        <small v-if="projectsError" class="admin-field-error">
+          {{ projectsError }}
+        </small>
+        <small v-else-if="projectsLoading" class="admin-field-help">
+          Loading projects...
+        </small>
+        <small v-else class="admin-field-help">
+          Optional. The project page lists this post.
+        </small>
+        <small v-if="errors.project" class="admin-field-error">
+          {{ errors.project }}
+        </small>
+      </label>
 
       <div class="admin-tags-field">
         <TagListInput

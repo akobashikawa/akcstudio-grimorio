@@ -18,6 +18,8 @@ export type PostFrontmatter = {
   updated?: string; // YYYY-MM-DD
   lang: PostLanguage;
   category: Category;
+  // Optional slug of the project/product/service this article belongs to.
+  project?: string;
   tags: string[];
   featured: boolean;
   draft: boolean;
@@ -138,6 +140,15 @@ export function validateFrontmatter(
     errors.category = "Choose a valid category.";
   }
 
+  let project: string | undefined;
+  if (value.project !== undefined && value.project !== null) {
+    if (typeof value.project !== "string") {
+      errors.project = "Project must be text.";
+    } else {
+      project = value.project.trim() || undefined;
+    }
+  }
+
   const tags = parseTags(value.tags);
   if (!tags) errors.tags = "Tags must be a list of text values.";
 
@@ -162,6 +173,7 @@ export function validateFrontmatter(
       ...(updated ? { updated } : {}),
       lang: expectedLang,
       category: category as Category,
+      ...(project ? { project } : {}),
       tags: tags as string[],
       featured: featured as boolean,
       draft: draft as boolean,

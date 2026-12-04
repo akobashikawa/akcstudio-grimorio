@@ -122,10 +122,11 @@ tags:
   - Astro
 featured: false
 draft: false
+project: my-project # optional: links the post to a project page
 ---
 ```
 
-`lang` must match the folder (`en` or `es`), `category` is one of `guides`, `notes` or `stories`, and `updated` is optional and only used for the sitemap. This is the canonical frontmatter: plain scalars, block tag lists and no comments; saving a post from either editor rewrites it in this shape and keeps any extra keys at the end.
+`lang` must match the folder (`en` or `es`), `category` is one of `guides`, `notes` or `stories`, and `updated` is optional and only used for the sitemap. `project` is optional too: it must be the slug of a project in the same language, and the project page lists every published post that points at it. This is the canonical frontmatter: plain scalars, block tag lists and no comments; saving a post from either editor rewrites it in this shape and keeps any extra keys at the end.
 
 `pnpm check` (and therefore `pnpm build`) runs `pnpm check:posts`: `lang` must match the folder, a published post without a translation produces a warning, and the frontmatter must be canonical. `pnpm format:frontmatter --write` rewrites every post in place.
 
@@ -178,15 +179,15 @@ The admin authenticates through a GitHub App and a server session: no GitHub tok
 3. For local development, create a `.dev.vars` file at the root (already gitignored) with the same two variables; `astro dev` reads it through the Cloudflare Vite plugin.
 4. Open `/admin/` and press **Connect with GitHub**. The session lives in the Worker (KV binding `SESSION`) behind an `httpOnly` cookie and lasts 90 days; the browser only ever receives an 8-hour access token, kept in memory.
 
-The editor can list English and Spanish posts and projects (including drafts), edit frontmatter and the Markdown body, and show a preview. The preview renders `mermaid` fences the same way the public article does. **New post** creates a single file in the language you choose: enter the title, description, body and metadata, use **Generate from title** if you want the slug derived automatically, and create the post as a draft. To translate a post, create the same slug in the other language. Every save and creation commits directly to `master` and triggers the normal deploy workflow. In the editor header, the `{lang}/{slug}` path links to the public post (`/en/posts/{slug}/` or `/es/posts/{slug}/`) and opens it in a new tab; drafts keep it as plain text because they have no public page.
+The editor can list English and Spanish posts and projects (including drafts), edit frontmatter and the Markdown body, and show a preview. The preview renders `mermaid` fences the same way the public article does. **New post** creates a single file in the language you choose: enter the title, description, body and metadata, use **Generate from title** if you want the slug derived automatically, and create the post as a draft. The **Project** selector links the post to a project in the same language; projects marked `(draft)` are still selectable, and a reference to a project that no longer exists is kept as `(missing project)` until you clear it. The post list shows that project with a link to its public page and an **Edit** link that opens the project editor. To translate a post, create the same slug in the other language. Every save and creation commits directly to `master` and triggers the normal deploy workflow. In the editor header, the `{lang}/{slug}` path links to the public post (`/en/posts/{slug}/` or `/es/posts/{slug}/`) and opens it in a new tab; drafts keep it as plain text because they have no public page.
 
 Tags are edited as chips: press **Enter** to add the text in the input, use the `×` on a chip to remove it, and **Backspace** in an empty input removes the last one. Commas are part of a tag, not a separator.
 
 **Delete post** removes a post from the trash icon in the list or from the editor. The first click shows the exact file path (`src/content/posts/{lang}/{slug}.md`); the second one commits `cms: delete posts/{lang}/{slug}.md`. Only the file you confirm is deleted — a translation of the same slug in the other language stays untouched, and the content lives on in the Git history if you change your mind. If the post is already gone, the admin reports it instead of failing.
 
-**Manage tags** opens a catalog of every tag used by `src/content/posts/{en,es}` (drafts included) with English, Spanish and total counts. **Rename** edits the name in place; **Delete** removes it. Both actions show the exact files they will change before writing, and publish every affected post in one atomic commit (`cms: rename tag Astro to AstroJS` or `cms: delete tag test`) through the Git Data API. Renaming to an existing tag merges the lists and drops only the duplicate of that tag; a post left without tags is written as `tags: []`. Matching is case-sensitive (`Astro` and `astro` are different tags), `updated` is left untouched, and if the branch moves between the preview and the write nothing is published: refresh and try again. The `English` and `Spanish` counts link to the public archive filtered by that tag (`/en/posts/?tag=…` and `/es/posts/?tag=…`); a `0` is not a link. This view does not create standalone tags, add tag pages, or keep an undo history; Git already stores the commit.
+**Tags** in the admin navigation opens a catalog of every tag used by `src/content/posts/{en,es}` (drafts included) with English, Spanish and total counts. **Rename** edits the name in place; **Delete** removes it. Both actions show the exact files they will change before writing, and publish every affected post in one atomic commit (`cms: rename tag Astro to AstroJS` or `cms: delete tag test`) through the Git Data API. Renaming to an existing tag merges the lists and drops only the duplicate of that tag; a post left without tags is written as `tags: []`. Matching is case-sensitive (`Astro` and `astro` are different tags), `updated` is left untouched, and if the branch moves between the preview and the write nothing is published: refresh and try again. The `English` and `Spanish` counts link to the public archive filtered by that tag (`/en/posts/?tag=…` and `/es/posts/?tag=…`); a `0` is not a link. This view does not create standalone tags, add tag pages, or keep an undo history; Git already stores the commit.
 
-If a post exists only in one language and you open its URL under the other language while signed in, the 404 page shows a button to create the missing version. The form opens prefilled with the original title, description, date, category, tags, featured flag and body, and always starts as a draft so you can translate it before publishing.
+If a post exists only in one language and you open its URL under the other language while signed in, the 404 page shows a button to create the missing version. The form opens prefilled with the original title, description, date, category, project, tags, featured flag and body, and always starts as a draft so you can translate it before publishing.
 
 **Log out** destroys the server session and revokes the GitHub authorization as a best-effort. Deleting the site cookies also ends the session.
 
@@ -210,13 +211,15 @@ If the admin reports **GitHub denied access**, the session is valid but cannot w
 
 ### Editing projects from `/admin/`
 
-The **Projects** tab lists every project, product and service in `src/content/projects/{en,es}`, including drafts. Filter by language, `kind` (`project`, `product` or `service`) and `status` (`idea`, `active`, `paused`, `shipped` or `archived`), or search by title, slug, tech or tag. A published project links to `/<lang>/projects/<slug>/`; a draft stays unlinked.
+The **Projects** tab lists every project, product and service in `src/content/projects/{en,es}`, including drafts. Filter by language, `kind` (`project`, `product` or `service`) and `status` (`idea`, `active`, `paused`, `shipped` or `archived`), or search by title, slug, tech or tag. A published project's path links to `/<lang>/projects/<slug>/`; a draft stays unlinked. Its tags link to the public post archive filtered by tag (`/en/posts/?tag=…` or `/es/posts/?tag=…`). Each row also lists the posts whose `project` matches. A published post's title opens its public page, a draft title stays plain, and every row has an **Edit** link to open that post in the editor.
 
 **New project** creates one Markdown file in the chosen language, always as a draft. The form edits the same fields as the frontmatter: title, description, date, kind, status, template, URL, repository, icon, tech, tags, featured, order and body. The template defaults to `moc` for projects and `landing` for products and services; changing the kind follows that default until you choose a template by hand. **Generate from title** derives the slug. Tech and tags use the same chip editor as post tags.
 
 **Translate** appears on a project that has no counterpart in the other language. It opens the creator prefilled with the original title, description, date, kind, status, template, links, icon, tech, tags, featured flag and body, and uses the same slug so the language switch links both versions.
 
 **Delete project** shows the exact path (`src/content/projects/{lang}/{slug}.md`) before the second click and commits `cms: delete projects/{lang}/{slug}.md`. The translation is untouched. Posts that reference the deleted project keep their `project` field; the project page is gone, so that reference no longer has a destination.
+
+When you are signed in in the same browser, the public project page shows an **Edit** link at the bottom. It opens the project in `/admin/?view=project&lang=…&slug=…`.
 
 ### Adding a project, product or service
 
