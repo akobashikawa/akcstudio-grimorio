@@ -144,6 +144,7 @@ test("product uses the landing template and drafts stay hidden", async ({
   await expect(page.locator(".project-page")).toHaveClass(/template-landing/);
   await expect(page.locator(".project-sidebar")).toHaveCount(0);
   await expect(page.locator(".project-mobile-extras")).toHaveCount(0);
+  await expect(page.locator(".project-related .project-empty")).toHaveCount(1);
   await expect(
     page
       .locator(".project-hero")

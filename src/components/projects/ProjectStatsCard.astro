@@ -10,12 +10,12 @@ interface Props {
 const { icon, kindLabel, statusLabel, stats, label } = Astro.props;
 ---
 
-<section class="card panel project-stats-card" aria-label={label}>
+<section class="card panel project-stats-card">
   <span class:list={["project-stats-icon", icon]} aria-hidden="true"></span>
   <p class="project-stats-kind">
     {kindLabel} · {statusLabel}
   </p>
-  <dl class="project-stats">
+  <dl class="project-stats" aria-label={label}>
     {stats.map((stat) => (
       <div>
         <dt>{stat.label}</dt>

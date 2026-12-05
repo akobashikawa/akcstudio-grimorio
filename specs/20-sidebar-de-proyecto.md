@@ -1,8 +1,8 @@
 # SPEC 20 — Sidebar de proyecto con estadísticas, outline y posts relacionados
 
-> **Status:** Approved
+> **Status:** Implemented
 > **Kind:** Feature
-> **Refactor:** —
+> **Refactor:** — → Outline compartido
 > **Depends on:** SPEC 15, SPEC 16, SPEC 17
 > **Date:** 2026-12-04
 > **Objective:** Dar a la página de un proyecto con `template: moc` una columna derecha con el icono del proyecto, sus conteos (Posts relacionados, Techs y Tags), el outline del cuerpo y la lista de posts relacionados, reutilizando el patrón visual de la vista de post.
@@ -140,18 +140,18 @@ La tarjeta usa `<dl>` para los conteos: son datos informativos, no enlaces. “P
 
 ## Acceptance criteria
 
-- [ ] `/en/projects/akcstudio-grimorio/` muestra `.project-sidebar` con el icono del proyecto y los conteos `1 Posts`, `3 Techs`, `2 Tags`.
-- [ ] `/es/projects/akcstudio-grimorio/` muestra `2 Posts`, `3 Techs`, `2 Tags` y dos posts relacionados.
-- [ ] `/es/projects/curso-opencode-en-devtalles/` muestra el outline con `Descripción` y `Mi opinión`, `0 Posts`, `2 Techs`, `2 Tags` y el estado vacío de relacionados.
-- [ ] `/en/projects/navidad-2026/` mantiene `template-landing`, no monta sidebar y conserva los relacionados al final.
-- [ ] El outline se oculta cuando el cuerpo no tiene `h2`/`h3` (caso `akcstudio-grimorio`).
-- [ ] ≤900px la sidebar desaparece y el outline y los relacionados aparecen como bloques móviles.
-- [ ] Cada related enlaza a `/<lang>/posts/<slug>/` y el conteo coincide con `relatedPosts`.
-- [ ] La vista de post conserva `.toc` y `.mobile-toc`, su navegación y el tracking de `aria-current`.
-- [ ] No hay violaciones axe en las dos rutas nuevas de proyecto.
-- [ ] `pnpm check`, `pnpm test:unit`, `pnpm build` y `pnpm exec playwright test` pasan.
-- [ ] `README.md` describe la sidebar del MOC (stats, outline y relacionados).
-- [ ] No cambian el schema, el frontmatter, `.pages.yml`, el admin ni los conteos globales.
+- [x] `/en/projects/akcstudio-grimorio/` muestra `.project-sidebar` con el icono del proyecto y los conteos `1 Posts`, `3 Techs`, `2 Tags`.
+- [x] `/es/projects/akcstudio-grimorio/` muestra `2 Posts`, `3 Techs`, `2 Tags` y dos posts relacionados.
+- [x] `/es/projects/curso-opencode-en-devtalles/` muestra el outline con `Descripción` y `Mi opinión`, `0 Posts`, `2 Techs`, `2 Tags` y el estado vacío de relacionados.
+- [x] `/en/projects/navidad-2026/` mantiene `template-landing`, no monta sidebar y conserva los relacionados al final.
+- [x] El outline se oculta cuando el cuerpo no tiene `h2`/`h3` (caso `akcstudio-grimorio`).
+- [x] ≤900px la sidebar desaparece y el outline y los relacionados aparecen como bloques móviles.
+- [x] Cada related enlaza a `/<lang>/posts/<slug>/` y el conteo coincide con `relatedPosts`.
+- [x] La vista de post conserva `.toc` y `.mobile-toc`, su navegación y el tracking de `aria-current`.
+- [x] No hay violaciones axe en las dos rutas nuevas de proyecto.
+- [x] `pnpm check`, `pnpm test:unit`, `pnpm build` y `pnpm exec playwright test` pasan.
+- [x] `README.md` describe la sidebar del MOC (stats, outline y relacionados).
+- [x] No cambian el schema, el frontmatter, `.pages.yml`, el admin ni los conteos globales.
 
 ## Risks
 
