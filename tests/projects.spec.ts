@@ -29,15 +29,10 @@ test("index links each published project to its MOC", async ({ page }) => {
 test("project MOC lists the posts linked to it", async ({ page }) => {
   const t = useTranslations("en");
   await page.goto(localizePath("en", "/projects/akcstudio-grimorio/"));
-  const related = page.locator(".project-post");
+  const related = page.locator(".project-sidebar .project-related-list a");
   await expect(related).toHaveCount(1);
-  await expect(related.first().locator("h3 a")).toHaveText(
-    "Welcome to AKC Studio",
-  );
-  await expect(related.first().locator("h3 a")).toHaveAttribute(
-    "href",
-    "/en/posts/welcome/",
-  );
+  await expect(related.first()).toContainText("Welcome to AKC Studio");
+  await expect(related.first()).toHaveAttribute("href", "/en/posts/welcome/");
 
   const switchToSpanish = page.getByRole("link", { name: t("nav.language") });
   await expect(switchToSpanish).toHaveAttribute(
@@ -47,6 +42,37 @@ test("project MOC lists the posts linked to it", async ({ page }) => {
   await switchToSpanish.click();
   await expect(page).toHaveURL(/\/es\/projects\/akcstudio-grimorio\//);
   await expect(page.locator("html")).toHaveAttribute("lang", "es");
+});
+
+// Step 3: the moc template gets a right sidebar with scoped stats and the
+// related posts list.
+test("project MOC sidebar shows scoped stats and related posts", async ({
+  page,
+}) => {
+  await page.goto(localizePath("en", "/projects/akcstudio-grimorio/"));
+  const sidebar = page.locator(".project-sidebar");
+  await expect(sidebar).toHaveCount(1);
+
+  const stats = sidebar.locator(".project-stats");
+  await expect(stats.locator("dt")).toHaveText(["Posts", "Techs", "Tags"]);
+  await expect(stats.locator("dd")).toHaveText(["1", "3", "2"]);
+
+  const related = sidebar.locator(".project-related-list a");
+  await expect(related).toHaveCount(1);
+  await expect(related.first()).toContainText("Welcome to AKC Studio");
+  await expect(related.first()).toHaveAttribute("href", "/en/posts/welcome/");
+
+  await page.goto(localizePath("es", "/projects/akcstudio-grimorio/"));
+  await expect(page.locator(".project-sidebar dd")).toHaveText(["2", "3", "2"]);
+  await expect(
+    page.locator(".project-sidebar .project-related-list a"),
+  ).toHaveCount(2);
+
+  await page.goto(localizePath("es", "/projects/curso-opencode-en-devtalles/"));
+  await expect(page.locator(".project-sidebar dd")).toHaveText(["0", "2", "2"]);
+  await expect(
+    page.locator(".project-sidebar .project-related-empty"),
+  ).toHaveCount(1);
 });
 
 // Step 2: the project MOC reuses the post outline, and hides it when the body

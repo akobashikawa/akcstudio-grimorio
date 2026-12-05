@@ -144,6 +144,11 @@
   "projects.readPost": "Leer post",
   "projects.back": "Volver a proyectos",
   "projects.toc": "En esta página",
+  "projects.sidebar": "Detalles del proyecto",
+  "projects.stats": "Estadísticas del proyecto",
+  "projects.stats.posts": "Posts",
+  "projects.stats.tech": "Techs",
+  "projects.stats.tags": "Tags",
   "projects.empty": "Todavía no hay proyectos.",
   "meta.projectsDescription": "Proyectos de {name}: cosas que he construido y comparto."
 }

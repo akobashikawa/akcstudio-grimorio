@@ -1,0 +1,75 @@
+---
+import { formatDate, localizePath, type Language } from "../../i18n";
+import { categoryLabel } from "../../data/post-options";
+import type { PostSummary } from "../../lib/posts";
+
+interface Props {
+  posts: PostSummary[];
+  lang: Language;
+  heading: string;
+  emptyLabel: string;
+}
+
+const { posts, lang, heading, emptyLabel } = Astro.props;
+const postsPath = localizePath(lang, "/posts/");
+---
+
+<section class="card panel project-related-list" aria-label={heading}>
+  <h2 class="panel-title">
+    <span class="icon-[lucide--list]" aria-hidden="true"></span>
+    {heading}
+  </h2>
+  {posts.length > 0 ? (
+    <ol>
+      {posts.map((post) => (
+        <li>
+          <a href={`${postsPath}${post.id}/`}>
+            <strong>{post.title}</strong>
+            <span class="project-related-meta">
+              <time datetime={post.date}>{formatDate(lang, post.date)}</time>
+              <span aria-hidden="true">·</span>
+              {categoryLabel(lang, post.category)}
+            </span>
+          </a>
+        </li>
+      ))}
+    </ol>
+  ) : (
+    <p class="project-related-empty">{emptyLabel}</p>
+  )}
+</section>
+
+<style>
+  .project-related-list ol {
+    display: grid;
+    gap: 10px;
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+  .project-related-list a {
+    display: block;
+  }
+  .project-related-list strong {
+    display: block;
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.4;
+  }
+  .project-related-list a:hover strong {
+    color: var(--accent);
+  }
+  .project-related-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 2px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .project-related-empty {
+    margin: 0;
+    color: var(--muted);
+    font-size: 14px;
+  }
+</style>
