@@ -100,6 +100,35 @@ test("project MOC shows an outline from its body headings", async ({
   await expect(page.locator(".mobile-toc")).toHaveCount(0);
 });
 
+// Step 4: the moc sidebar content is reachable on mobile, and landing keeps
+// its single-column composition.
+test("project MOC keeps outline and related posts on mobile", async ({
+  page,
+  isMobile,
+}) => {
+  await page.goto(localizePath("es", "/projects/akcstudio-grimorio/"));
+  const extras = page.locator(".project-mobile-extras");
+
+  if (isMobile) {
+    await expect(extras).toBeVisible();
+    await expect(page.locator(".project-sidebar")).toBeHidden();
+    await expect(extras.locator(".project-related-list a")).toHaveCount(2);
+  } else {
+    await expect(extras).toBeHidden();
+    await expect(page.locator(".project-sidebar")).toBeVisible();
+  }
+
+  await page.goto(localizePath("es", "/projects/curso-opencode-en-devtalles/"));
+  const mobileOutline = page.locator(".project-mobile-extras .mobile-toc");
+
+  if (isMobile) {
+    await expect(mobileOutline).toBeVisible();
+    await expect(mobileOutline.locator("a")).toHaveCount(2);
+  } else {
+    await expect(mobileOutline).toBeHidden();
+  }
+});
+
 // Step 3: products and services default to the landing template, and drafts
 // are neither listed nor built.
 test("product uses the landing template and drafts stay hidden", async ({
@@ -113,6 +142,8 @@ test("product uses the landing template and drafts stay hidden", async ({
 
   await page.goto(localizePath("en", "/projects/navidad-2026/"));
   await expect(page.locator(".project-page")).toHaveClass(/template-landing/);
+  await expect(page.locator(".project-sidebar")).toHaveCount(0);
+  await expect(page.locator(".project-mobile-extras")).toHaveCount(0);
   await expect(
     page
       .locator(".project-hero")

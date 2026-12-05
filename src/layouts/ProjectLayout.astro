@@ -104,7 +104,17 @@ const statItems = [
         )}
       </header>
 
-      {isMoc && <MobileToc headings={toc} label={t("projects.toc")} />}
+      {isMoc && (
+        <div class="project-mobile-extras">
+          <MobileToc headings={toc} label={t("projects.toc")} />
+          <RelatedPostsList
+            posts={posts}
+            lang={lang}
+            heading={t("projects.related")}
+            emptyLabel={t("projects.relatedEmpty")}
+          />
+        </div>
+      )}
 
       <section class="card project-body prose">
         <slot />
@@ -198,6 +208,9 @@ const statItems = [
     display: grid;
     gap: 18px;
   }
+  .project-mobile-extras {
+    display: none;
+  }
   .project-layout {
     grid-template-columns: minmax(0, 1fr) 250px;
     gap: 28px;
@@ -225,6 +238,10 @@ const statItems = [
     }
     .project-sidebar {
       display: none;
+    }
+    .project-mobile-extras {
+      display: grid;
+      gap: 16px;
     }
   }
   @media (max-width: 720px) {
