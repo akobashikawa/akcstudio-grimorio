@@ -100,13 +100,13 @@ No hay pasos **Tidy**: el primer slice ya introduce el componente compartido y n
 
 ## Risks
 
-| Risk                                                                 | Mitigation                                                                                                                   |
-| -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Risk                                                                       | Mitigation                                                                                                                                |
+| -------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
 | Los estilos scoped del hijo no heredan las reglas `.admin-field` del padre | El componente define sus propios estilos de campo, input, ayuda y error con los mismos tokens; `getByLabel("Icon")` verifica el contrato. |
-| `icon-[simple-icons--name]` desborda la columna de 3 campos          | `overflow-wrap: anywhere` en la ayuda y revisión a 375 px del formulario.                                                    |
-| Un enlace dentro del label enfoca el input                            | El label usa `for` y los enlaces viven en un `<small>` hermano.                                                              |
-| El id del input colisiona entre formularios                          | Cada formulario pasa un id distinto.                                                                                         |
-| El test E2E depende de URLs externas                                 | Solo comprueba los atributos `href`; no navega a los catálogos.                                                              |
+| `icon-[simple-icons--name]` desborda la columna de 3 campos                | `overflow-wrap: anywhere` en la ayuda y revisión a 375 px del formulario.                                                                 |
+| Un enlace dentro del label enfoca el input                                 | El label usa `for` y los enlaces viven en un `<small>` hermano.                                                                           |
+| El id del input colisiona entre formularios                                | Cada formulario pasa un id distinto.                                                                                                      |
+| El test E2E depende de URLs externas                                       | Solo comprueba los atributos `href`; no navega a los catálogos.                                                                           |
 
 ## What is **not** in this spec
 
