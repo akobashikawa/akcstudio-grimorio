@@ -1,0 +1,54 @@
+---
+import type { MarkdownHeading } from "astro";
+
+interface Props {
+  headings: MarkdownHeading[];
+  label: string;
+}
+
+const { headings, label } = Astro.props;
+---
+
+{headings.length > 0 && (
+  <details class="mobile-toc">
+    <summary>{label}</summary>
+    <ol>
+      {headings.map((heading) => (
+        <li>
+          <a href={`#${heading.slug}`}>{heading.text}</a>
+        </li>
+      ))}
+    </ol>
+  </details>
+)}
+
+<style>
+  .mobile-toc {
+    display: none;
+  }
+  @media (max-width: 900px) {
+    .mobile-toc {
+      display: block;
+      border: 1px solid var(--line);
+      padding: 12px 16px;
+      border-radius: 6px;
+      margin: 24px 0;
+      font-size: 15px;
+    }
+    .mobile-toc summary {
+      cursor: pointer;
+      font-weight: 500;
+    }
+    .mobile-toc ol {
+      padding-left: 18px;
+      margin: 10px 0 0;
+      color: var(--muted);
+    }
+    .mobile-toc li {
+      margin: 6px 0;
+    }
+    .mobile-toc a:hover {
+      color: var(--accent);
+    }
+  }
+</style>

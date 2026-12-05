@@ -8,6 +8,7 @@ import {
 } from "../src/i18n";
 import settings from "../src/site.config.json" with { type: "json" };
 import { busiestMonth, countBy, PAGE_SIZE, publishedPosts } from "./posts";
+import { publishedProjects } from "./projects";
 
 const language = "en";
 const en = (path: string) => localizePath(language, path);
@@ -22,9 +23,9 @@ const cmsPost = posts.find(
     post.slug ===
     "como-desplegar-pagescms-selfhosted-gratis-vercel-neon-github",
 )!;
-// Fixed pages that the sitemap lists for each language: home, about, posts,
-// projects, and the two project MOCs. Post pages are added on top of these.
-const SITEMAP_PAGES_PER_LANGUAGE = 6;
+// Fixed pages that the sitemap lists for each language: home, about, posts
+// and projects. Project MOCs and post pages are added on top of these.
+const SITEMAP_FIXED_PAGES_PER_LANGUAGE = 4;
 
 // srgb triplet from "#hex", "rgb(...)" or "color(srgb ...)" computed values.
 function srgbChannels(value: string): number[] {
@@ -311,6 +312,7 @@ test("Article contents, code blocks, and adjacent posts", async ({
     await page.locator(".toc a").last().click();
   }
   await expect(page).toHaveURL(/#/);
+  await expect(page.locator('.toc a[aria-current="location"]')).toHaveCount(1);
   await expect(page.locator("#reading-progress")).not.toHaveAttribute(
     "style",
     "width: 0%;",
@@ -759,7 +761,10 @@ test("SEO metadata, official sitemap, and RSS consistency", async ({
   expect(locations).toHaveLength(
     languages.reduce(
       (total, lang) =>
-        total + SITEMAP_PAGES_PER_LANGUAGE + publishedPosts(lang).length,
+        total +
+        SITEMAP_FIXED_PAGES_PER_LANGUAGE +
+        publishedProjects(lang).length +
+        publishedPosts(lang).length,
       0,
     ),
   );

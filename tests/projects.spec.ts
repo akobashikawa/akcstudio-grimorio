@@ -29,15 +29,10 @@ test("index links each published project to its MOC", async ({ page }) => {
 test("project MOC lists the posts linked to it", async ({ page }) => {
   const t = useTranslations("en");
   await page.goto(localizePath("en", "/projects/akcstudio-grimorio/"));
-  const related = page.locator(".project-post");
+  const related = page.locator(".project-sidebar .project-related-list a");
   await expect(related).toHaveCount(1);
-  await expect(related.first().locator("h3 a")).toHaveText(
-    "Welcome to AKC Studio",
-  );
-  await expect(related.first().locator("h3 a")).toHaveAttribute(
-    "href",
-    "/en/posts/welcome/",
-  );
+  await expect(related.first()).toContainText("Welcome to AKC Studio");
+  await expect(related.first()).toHaveAttribute("href", "/en/posts/welcome/");
 
   const switchToSpanish = page.getByRole("link", { name: t("nav.language") });
   await expect(switchToSpanish).toHaveAttribute(
@@ -47,6 +42,91 @@ test("project MOC lists the posts linked to it", async ({ page }) => {
   await switchToSpanish.click();
   await expect(page).toHaveURL(/\/es\/projects\/akcstudio-grimorio\//);
   await expect(page.locator("html")).toHaveAttribute("lang", "es");
+});
+
+// Step 3: the moc template gets a right sidebar with scoped stats and the
+// related posts list.
+test("project MOC sidebar shows scoped stats and related posts", async ({
+  page,
+}) => {
+  await page.goto(localizePath("en", "/projects/akcstudio-grimorio/"));
+  const sidebar = page.locator(".project-sidebar");
+  await expect(sidebar).toHaveCount(1);
+
+  const stats = sidebar.locator(".project-stats");
+  await expect(stats.locator("dt")).toHaveText(["Posts", "Techs", "Tags"]);
+  await expect(stats.locator("dd")).toHaveText(["1", "3", "2"]);
+
+  const related = sidebar.locator(".project-related-list a");
+  await expect(related).toHaveCount(1);
+  await expect(related.first()).toContainText("Welcome to AKC Studio");
+  await expect(related.first()).toHaveAttribute("href", "/en/posts/welcome/");
+
+  await page.goto(localizePath("es", "/projects/akcstudio-grimorio/"));
+  await expect(page.locator(".project-sidebar dd")).toHaveText(["2", "3", "2"]);
+  await expect(
+    page.locator(".project-sidebar .project-related-list a"),
+  ).toHaveCount(2);
+
+  await page.goto(localizePath("es", "/projects/curso-opencode-en-devtalles/"));
+  await expect(page.locator(".project-sidebar dd")).toHaveText(["0", "2", "2"]);
+  await expect(
+    page.locator(".project-sidebar .project-related-empty"),
+  ).toHaveCount(1);
+});
+
+// Step 2: the project MOC reuses the post outline, and hides it when the body
+// has no h2/h3 sections.
+test("project MOC shows an outline from its body headings", async ({
+  page,
+}) => {
+  await page.goto(localizePath("es", "/projects/curso-opencode-en-devtalles/"));
+  const links = page.locator(".toc a[data-heading]");
+  await expect(page.locator(".toc")).toHaveCount(1);
+  await expect(page.locator(".mobile-toc")).toHaveCount(1);
+  await expect(links).toHaveCount(2);
+  await expect(links.nth(0)).toContainText("Descripción");
+  await expect(links.nth(1)).toContainText("Mi opinión");
+
+  const hrefs = await links.evaluateAll((nodes) =>
+    nodes.map((node) => node.getAttribute("href") ?? ""),
+  );
+  for (const href of hrefs) {
+    await expect(page.locator(href)).toHaveCount(1);
+  }
+
+  await page.goto(localizePath("es", "/projects/akcstudio-grimorio/"));
+  await expect(page.locator(".toc")).toHaveCount(0);
+  await expect(page.locator(".mobile-toc")).toHaveCount(0);
+});
+
+// Step 4: the moc sidebar content is reachable on mobile, and landing keeps
+// its single-column composition.
+test("project MOC keeps outline and related posts on mobile", async ({
+  page,
+  isMobile,
+}) => {
+  await page.goto(localizePath("es", "/projects/akcstudio-grimorio/"));
+  const extras = page.locator(".project-mobile-extras");
+
+  if (isMobile) {
+    await expect(extras).toBeVisible();
+    await expect(page.locator(".project-sidebar")).toBeHidden();
+    await expect(extras.locator(".project-related-list a")).toHaveCount(2);
+  } else {
+    await expect(extras).toBeHidden();
+    await expect(page.locator(".project-sidebar")).toBeVisible();
+  }
+
+  await page.goto(localizePath("es", "/projects/curso-opencode-en-devtalles/"));
+  const mobileOutline = page.locator(".project-mobile-extras .mobile-toc");
+
+  if (isMobile) {
+    await expect(mobileOutline).toBeVisible();
+    await expect(mobileOutline.locator("a")).toHaveCount(2);
+  } else {
+    await expect(mobileOutline).toBeHidden();
+  }
 });
 
 // Step 3: products and services default to the landing template, and drafts
@@ -62,6 +142,9 @@ test("product uses the landing template and drafts stay hidden", async ({
 
   await page.goto(localizePath("en", "/projects/navidad-2026/"));
   await expect(page.locator(".project-page")).toHaveClass(/template-landing/);
+  await expect(page.locator(".project-sidebar")).toHaveCount(0);
+  await expect(page.locator(".project-mobile-extras")).toHaveCount(0);
+  await expect(page.locator(".project-related .project-empty")).toHaveCount(1);
   await expect(
     page
       .locator(".project-hero")

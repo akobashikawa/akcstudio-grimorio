@@ -248,6 +248,7 @@ draft: false
 ```
 
 - `kind` says what it is; `template` says how it looks. Projects default to `moc`, products and services to `landing`.
+- A `moc` page adds a right sidebar with the project icon, the Posts/Techs/Tags counts, the outline of its headings and the related posts list. At 900px or less the sidebar collapses and the outline and related posts move below the hero. `landing` pages keep the centered single-column layout.
 - `url` and `repo` open in a new tab. `icon` is optional and uses an Iconify class such as `icon-[lucide--package]` or `icon-[simple-icons--astro]`; without it the card uses the icon for its `kind`. Only the Lucide and Simple Icons sets are installed, and the admin form links to both catalogs.
 - `tech` renders as small pills, and `tags` link to the public tag filter.
 - `order` is optional and sorts the index before the date (lower numbers first).

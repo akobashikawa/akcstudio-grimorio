@@ -1,0 +1,67 @@
+---
+interface Props {
+  icon: string;
+  kindLabel: string;
+  statusLabel: string;
+  stats: { value: number; label: string }[];
+  label: string;
+}
+
+const { icon, kindLabel, statusLabel, stats, label } = Astro.props;
+---
+
+<section class="card panel project-stats-card">
+  <span class:list={["project-stats-icon", icon]} aria-hidden="true"></span>
+  <p class="project-stats-kind">
+    {kindLabel} · {statusLabel}
+  </p>
+  <dl class="project-stats" aria-label={label}>
+    {stats.map((stat) => (
+      <div>
+        <dt>{stat.label}</dt>
+        <dd>{stat.value}</dd>
+      </div>
+    ))}
+  </dl>
+</section>
+
+<style>
+  .project-stats-card {
+    text-align: center;
+  }
+  .project-stats-icon {
+    display: inline-block;
+    font-size: 38px;
+    line-height: 1;
+    color: var(--accent);
+  }
+  .project-stats-kind {
+    margin: 8px 0 14px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .project-stats {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    margin: 0;
+    padding: 12px 0;
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+  }
+  .project-stats div {
+    display: flex;
+    flex-direction: column-reverse;
+  }
+  .project-stats dd {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 600;
+    line-height: 1.3;
+  }
+  .project-stats dt {
+    white-space: nowrap;
+    font-size: 13px;
+    color: var(--muted);
+  }
+</style>

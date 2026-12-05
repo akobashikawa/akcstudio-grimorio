@@ -1,0 +1,61 @@
+---
+import type { MarkdownHeading } from "astro";
+
+interface Props {
+  headings: MarkdownHeading[];
+  label: string;
+}
+
+const { headings, label } = Astro.props;
+---
+
+{headings.length > 0 && (
+  <nav class="card panel toc" aria-label={label}>
+    <h2 class="panel-title">
+      <span class="icon-[lucide--list]" aria-hidden="true"></span>
+      {label}
+    </h2>
+    <ol>
+      {headings.map((heading, index) => (
+        <li class:list={{ nested: heading.depth === 3 }}>
+          <a href={`#${heading.slug}`} data-heading={heading.slug}>
+            <span>{String(index + 1).padStart(2, "0")}</span>
+            {heading.text}
+          </a>
+        </li>
+      ))}
+    </ol>
+  </nav>
+)}
+
+<style>
+  .toc ol {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+  .toc li {
+    line-height: 1.45;
+  }
+  .toc a {
+    display: flex;
+    gap: 8px;
+    padding: 5px 0 5px 10px;
+    border-left: 2px solid transparent;
+    font-size: 14px;
+    color: var(--muted);
+  }
+  .toc a span {
+    display: none;
+  }
+  .toc a:hover {
+    color: var(--text);
+  }
+  .toc a.active {
+    color: var(--text);
+    border-left-color: var(--accent);
+  }
+  .toc .nested a {
+    padding-left: 22px;
+  }
+</style>

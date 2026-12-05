@@ -7,9 +7,11 @@ const pages = [
   "/en/posts/welcome/",
   "/en/about/",
   "/en/projects/",
+  "/en/projects/akcstudio-grimorio/",
   "/es/",
   "/es/posts/",
   "/es/posts/welcome/",
+  "/es/projects/curso-opencode-en-devtalles/",
   "/en/a-page-that-does-not-exist/",
   "/es/a-page-that-no-existe/",
 ];

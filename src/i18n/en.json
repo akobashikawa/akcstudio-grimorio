@@ -143,6 +143,12 @@
   "projects.relatedEmpty": "No related posts yet.",
   "projects.readPost": "Read post",
   "projects.back": "Back to projects",
+  "projects.toc": "On this page",
+  "projects.sidebar": "Project details",
+  "projects.stats": "Project stats",
+  "projects.stats.posts": "Posts",
+  "projects.stats.tech": "Techs",
+  "projects.stats.tags": "Tags",
   "projects.empty": "No projects yet.",
   "meta.projectsDescription": "{name}'s projects: things I've built and share."
 }

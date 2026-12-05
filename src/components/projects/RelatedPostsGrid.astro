@@ -1,0 +1,119 @@
+---
+import {
+  formatDate,
+  localizePath,
+  useTranslations,
+  type Language,
+} from "../../i18n";
+import { categoryLabel } from "../../data/post-options";
+import type { PostSummary } from "../../lib/posts";
+
+interface Props {
+  posts: PostSummary[];
+  lang: Language;
+}
+
+const { posts, lang } = Astro.props;
+const t = useTranslations(lang);
+const postsPath = localizePath(lang, "/posts/");
+---
+
+<section class="project-related" aria-labelledby="project-related-title">
+  <div class="project-related-head">
+    <h2 id="project-related-title">{t("projects.related")}</h2>
+    <span>{t("projects.relatedCount", { count: posts.length })}</span>
+  </div>
+  {posts.length > 0 ? (
+    <div class="project-post-grid">
+      {posts.map((post) => (
+        <article class="card project-post">
+          <div class="project-post-kicker">
+            <time datetime={post.date}>{formatDate(lang, post.date)}</time>
+            <span>{categoryLabel(lang, post.category)}</span>
+          </div>
+          <h3>
+            <a href={`${postsPath}${post.id}/`}>{post.title}</a>
+          </h3>
+          <p>{post.description}</p>
+          <a class="text-link" href={`${postsPath}${post.id}/`}>
+            {t("projects.readPost")}
+            <span class="icon-[lucide--arrow-right]" aria-hidden="true" />
+          </a>
+        </article>
+      ))}
+    </div>
+  ) : (
+    <p class="card project-empty">{t("projects.relatedEmpty")}</p>
+  )}
+</section>
+
+<style>
+  .project-related {
+    display: grid;
+    gap: 12px;
+  }
+  .project-related-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .project-related-head h2 {
+    margin: 0;
+    font-size: 22px;
+    font-weight: 600;
+  }
+  .project-related-head span {
+    color: var(--muted);
+    font-size: 13px;
+  }
+  .project-post-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+  }
+  .project-post {
+    display: flex;
+    flex-direction: column;
+    padding: 20px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--card);
+  }
+  .project-post-kicker {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    color: var(--muted);
+    font-size: 12px;
+  }
+  .project-post h3 {
+    margin: 8px 0 0;
+    font-size: 17px;
+    line-height: 1.35;
+  }
+  .project-post p {
+    margin: 8px 0 14px;
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1.55;
+  }
+  .project-post .text-link {
+    margin-top: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .project-empty {
+    margin: 0;
+    padding: 18px;
+    color: var(--muted);
+    font-size: 14px;
+  }
+  @media (max-width: 720px) {
+    .project-post-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
