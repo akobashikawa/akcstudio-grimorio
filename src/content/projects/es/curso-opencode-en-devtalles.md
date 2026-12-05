@@ -17,6 +17,7 @@ tags:
 featured: false
 draft: false
 ---
+
 [OpenCode: Guía completa para desarrolladores de software](https://cursos.devtalles.com/courses/open-code-guia-completa)
 
 ## Descripción
@@ -33,8 +34,8 @@ En este curso, Fernando Herrera va exponiendo técnicas y conceptos alrededor de
 
 - **Comandos** para hacer menos repetitivo el prompt.
 
-
 ## Mi opinión
+
 Aunque yo tenía una vaga idea de que se necesitaba algo como TDD para desarrollar con la IA, antes del curso solamente la había usado de manera muy incipiente.
 
 El curso me puso frente al agente y me ayudó a incorporarlo en el desarrollo de mis proyectos tanto personales como del trabajo.
