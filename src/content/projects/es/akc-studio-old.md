@@ -2,6 +2,7 @@
 title: AKC Studio (OLD)
 description: Versión anterior del site
 date: 2026-12-10
+updated: 2026-12-10
 lang: es
 kind: project
 status: active
@@ -14,7 +15,7 @@ tech:
 tags:
   - akcstudio
 featured: false
-draft: true
+draft: false
 ---
 AKC Studio
 explorar | jugar | pensar | resolver | aprender
